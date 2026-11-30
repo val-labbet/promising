@@ -19,7 +19,8 @@ one, so the pages do not change when it becomes real.
 The fields are sent, and the answer is written to the model at to:
 
   hittad.sent      the fields that were sent, e.g. hittad.sent.personnummer
-  hittad.loading   true while waiting (a pretend delay, 300–800 ms unless delay is given)
+  hittad.loading   true while waiting (a pretend delay, 300–800 ms unless delay is given,
+                   and more with dev-slow)
   hittad.result    the answer, or null
   hittad.error     what went wrong, e.g. thrown by the function
   hittad.done      true when the answer has come, with or without a result
@@ -74,7 +75,7 @@ window.Promising ||= {};
     const state = () => ({ sent: kept, loading: call.loading, result: call.result, error: call.error, done: !call.loading });
     if (to) P.set(to, state());
 
-    await wait(P.services[name]?.delay ?? 300 + Math.random() * 500);
+    await wait((P.services[name]?.delay ?? 300 + Math.random() * 500) + (P.slow?.() ?? 0));
     Object.assign(call, { result, error, loading: false });
 
     if (to) P.set(to, state());

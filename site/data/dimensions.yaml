@@ -61,3 +61,6 @@
 - dimension:
   - id: dev-files
   - title: Filer
+- dimension:
+  - id: dev-slow
+  - title: Långsamt nät

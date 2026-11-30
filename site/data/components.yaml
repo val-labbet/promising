@@ -228,6 +228,7 @@
             - r.label:
               - tr:
                 - class: funneling-link funneling-{r.level}
+                - data-progress: null
                 - th:
                   - text: '{r.name}'
                 - td:
@@ -237,6 +238,7 @@
             - else:
               - tr:
                 - class: funneling-link funneling-{r.level}
+                - data-progress: null
                 - th:
                   - colspan: '2'
                   - a:

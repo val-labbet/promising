@@ -178,6 +178,21 @@ On a button (or any other element) `to` sets a value when clicked and redraws.
   - value: '{l.name}'
 ```
 
+## On its way
+
+When a link or a button with `go:` goes to a page, the new page is first prepared out of sight, with the json it needs, and shown when it is ready. Meanwhile what was clicked shows that it is on its way: a striped bar grows from its right edge to the left (`promising-progress` in `system/promising.css`), and fills up quickly when the page comes. `- data-progress: null` on an element around the link shows it there instead, e.g. a whole table row:
+
+```yaml
+- tr:
+  - data-progress: null
+  - th:
+    - a:
+      - href: page:utlandsmyndighet?myndighet={r.id}
+      - text: '{r.name}'
+```
+
+A form with `call:` shows it on its button while the service answers. Before the first page is ready there is such a bar along the top of the window. The class can also be set by hand: `- class: promising-progress`.
+
 ## Grouped lists
 
 `- group:` groups the items of a json list (or a list in the model) by some fields, counts and sorts them, for a table whose rows open one by one. The tree is drawn with what follows the parameters.

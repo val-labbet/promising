@@ -46,7 +46,8 @@ The find builtin: one item, e.g. the one a link points to.
 If the model already has an item at as with the same key, e.g. sent from a
 form there, that one is shown instead.
 
-The json is loaded once; until then nothing is drawn, then the page is drawn
+The json is loaded once. A page that is gone to waits for it before it is
+shown; otherwise nothing is drawn until it has come, then the page is drawn
 again.
 
   Promising.json(file)          → a promise of the list in data/file
@@ -67,6 +68,7 @@ Promising.builtins ||= {};
 
   P.json = file => {
     promises[file] ||= H.request(P.data + file, { as: 'json' })
+      .then(async list => { await P.lag?.(); return list; })
       .catch(error => {
         console.warn('[promising] could not load', file, error.message);
         return [];
@@ -126,7 +128,7 @@ Promising.builtins ||= {};
     if (where.endsWith('.json')) {
       items = P.json.loaded[where];
       if (!items) {
-        P.json(where).then(() => P.draw());
+        P.waitFor(P.json(where));
         return null;
       }
     } else {

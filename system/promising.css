@@ -306,6 +306,19 @@ html.promising-split {
   align-items: center;
 }
 
+/* dev-slow: the extra wait */
+.promising-slow {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.85em;
+}
+
+.promising-panel input.promising-slow-input {
+  width: 6em;
+  flex: none;
+}
+
 /* As wide as its text: field-sizing where the browser has it, otherwise wide enough */
 .promising-panel input.promising-time-input {
   flex: none;
@@ -650,4 +663,81 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
 .meta-code {
   overflow-x: auto;
   font-size: 0.8rem;
+}
+
+/* ── On its way ──────────────────────────────────────────────────────────────
+   Something clicked that is on its way: a bar that grows from the right edge to
+   the left behind the content, its stripes moving left. Fast at first, then
+   slower; when it is done it fills up quickly (core.js). Set by the system on
+   a link or button that goes to a page, on the nearest [data-progress] around
+   it (e.g. a table row), and on a form's button while a service answers. */
+
+.promising-progress {
+  position: relative;
+  isolation: isolate;
+}
+
+.promising-progress::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(-45deg,
+    color-mix(in srgb, currentColor 30%, transparent) 0 8px,
+    color-mix(in srgb, currentColor 15%, transparent) 8px 16px);
+  background-size: 22.63px 22.63px;
+  animation:
+    promising-progress-grow 6s cubic-bezier(0.1, 0.75, 0.3, 1) forwards,
+    promising-progress-slide 0.6s linear infinite;
+}
+
+.promising-progress-done::before {
+  animation:
+    promising-progress-fill 0.15s ease-out forwards,
+    promising-progress-slide 0.6s linear infinite;
+}
+
+@keyframes promising-progress-grow {
+  from { width: 0; }
+  to   { width: 92%; }
+}
+
+@keyframes promising-progress-fill {
+  from { width: var(--promising-progress-from, 0); }
+  to   { width: 100%; }
+}
+
+@keyframes promising-progress-slide {
+  from { background-position: right 0 top 0; }
+  to   { background-position: right 22.63px top 0; }
+}
+
+/* Before the first page is ready: a bar along the top */
+.promising-starting {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0.35rem;
+  color: var(--accent, #0055a5);
+}
+
+.promising-starting::before {
+  background-image: repeating-linear-gradient(-45deg,
+    currentColor 0 8px,
+    color-mix(in srgb, currentColor 60%, transparent) 8px 16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promising-progress::before {
+    animation: promising-progress-grow 6s cubic-bezier(0.1, 0.75, 0.3, 1) forwards;
+  }
+  .promising-progress-done::before {
+    animation: promising-progress-fill 0.15s ease-out forwards;
+  }
 }

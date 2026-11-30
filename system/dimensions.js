@@ -37,6 +37,7 @@ Promising.dimensions = (() => {
     { id: 'dev-time', title: 'Point in time', group: 'dev' },
     { id: 'dev-menu', title: 'Menu visibility', group: 'dev' },
     { id: 'dev-files', title: 'Files', group: 'dev' },
+    { id: 'dev-slow', title: 'Slow connection', group: 'dev' },
   ];
 
   let records = [];

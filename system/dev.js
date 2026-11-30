@@ -11,6 +11,7 @@ switched on in the panel. They replace promisi's experiment layer.
   dev-time        a timeline for the point in time the site is shown at
   dev-menu        checkboxes in menus to hide pages, and export of what is left
   dev-files       download what has changed, upload a file, go back to what was loaded
+  dev-slow        a slow connection: page changes, json and services wait longer (model.slow ms)
 
 The panel is opened with model.panel_open, e.g. from a button in the layout:
 
@@ -149,6 +150,7 @@ window.Promising ||= {};
     'dev-time': m => timeline(m),
     'dev-menu': m => menuExport(m),
     'dev-files': () => files(),
+    'dev-slow': m => slowness(m),
   };
 
   function dimensions (m)
@@ -282,6 +284,20 @@ window.Promising ||= {};
       H.el('div', { class: 'promising-time-exact' }, exact,
         H.el('button', { type: 'button', onclick: () => P.set('time', local(Date.now()) + ':00') }, 'Now')),
     ];
+  }
+
+
+  // ── dev-slow ────────────────────────────────────────────────────────────────
+
+  // How much longer everything takes, in ms; drawn again only when it is changed
+  function slowness (m)
+  {
+    const ms = H.el('input', {
+      type: 'number', class: 'promising-slow-input', min: 0, step: 250, value: P.slow(),
+      'aria-label': 'Extra wait in ms',
+      onchange: () => P.set('slow', Math.max(0, Number(ms.value) || 0)),
+    });
+    return H.el('label', { class: 'promising-slow' }, ms, ' ms more for every page change, json file and service call');
   }
 
 

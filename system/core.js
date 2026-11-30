@@ -26,8 +26,9 @@ Core: loads a site, keeps the model and draws it.
 
 The model is a plain object. These keys belong to the system:
 
-  page, previous_page, return_page, parent_page, user_id, user, persons, structure, start_page,
+  page, previous_page, return_page, user_id, user, persons, structure, start_page,
   time, menu_open, panel_open, fullscreen, menu_hidden, login_page, site_name, axiom, dimension,
+  in_address, parent_page, slow,
   shared_files, shared, backend
 
 Everything else is up to the site. See docs/site.md.
@@ -128,6 +129,9 @@ window.Promising ||= {};
   P.start = async ({ data = 'data/', root: target = '#app', backend = null, every = 5000 } = {}) => {
     P.data = data;
     P.root = root = target;
+    // Until the first page is ready
+    H.mount(root, H.el('div', { class: 'promising-progress promising-starting', role: 'progressbar', 'aria-label': 'Loading' }));
+    document.addEventListener('click', clicked, true);
 
     await Promise.all(META.map(name => P.load(name + '.yaml')));
     P.model = {
@@ -163,7 +167,8 @@ window.Promising ||= {};
         derive();
       },
       render: async page => {
-        await loadPage(page);
+        await prepare(page);
+        await endProgress();
         if (page !== P.model.page) P.model.previous_page = P.model.page;
         P.model.page = page;
         P.model.menu_open = false;
@@ -359,6 +364,70 @@ window.Promising ||= {};
     }
     return locals.get(nodes);
   };
+
+  // ── On its way ──────────────────────────────────────────────────────────────
+
+  // dev-slow: a slow connection, to see what it is like. Every page change, json file and
+  // service call waits model.slow ms (default 1500) more.
+  P.slow = () => P.model?.dimension?.['dev-slow'] ? Math.max(0, Number(P.model.slow ?? 1500) || 0) : 0;
+  P.lag = () => new Promise(resolve => setTimeout(resolve, P.slow()));
+
+  // Something a page waits for, e.g. a json file. While a page is being prepared it is waited for
+  // before the page is shown; otherwise the page is drawn again when it has come.
+  let waiting = null;
+  P.waitFor = promise => {
+    if (waiting) waiting.push(promise);
+    else promise.then(() => P.draw());
+  };
+
+  // The page and what it needs, before it is shown: drawn where no one sees it until nothing more
+  // is asked for, so one does not arrive at a page that then loads
+  async function prepare (page)
+  {
+    await P.lag();
+    await loadPage(page);
+    for (let round = 0; round < 5; round++) {
+      const asked = waiting = [];
+      try {
+        const model = { ...P.model, page };
+        P.draw_page(P.visible(page, model), model);
+      } catch (e) {
+        // The real draw shows what went wrong
+      } finally {
+        waiting = null;
+      }
+      if (!asked.length) return;
+      await Promise.all(asked);
+    }
+  }
+
+  // What was clicked to go somewhere shows that it is on its way (promising.css): the nearest
+  // [data-progress] around it, e.g. a table row, or the link or button itself
+  let progress = null;
+  function clicked (event)
+  {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const source = event.target.closest?.('a[data-page], [data-go]');
+    if (!source || source.target) return;
+    endProgress(true);
+    const el = source.closest('[data-progress]') || source;
+    el.classList.add('promising-progress');
+    progress = { el, at: Date.now() };
+  }
+
+  // Done: the bar fills up quickly, unless it was so quick that it was hardly seen
+  async function endProgress (now = false)
+  {
+    const p = progress;
+    progress = null;
+    if (!p || !p.el.isConnected) return;
+    if (!now && Date.now() - p.at > 100) {
+      p.el.style.setProperty('--promising-progress-from', getComputedStyle(p.el, '::before').width);
+      p.el.classList.add('promising-progress-done');
+      await new Promise(resolve => setTimeout(resolve, 160));
+    }
+    p.el.classList.remove('promising-progress', 'promising-progress-done');
+  }
 
   P.draw_page = (name, model) => {
     const local = P.local(name);

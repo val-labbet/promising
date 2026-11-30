@@ -333,6 +333,10 @@ Promising.render = (() => {
     if ('value' in action && (INPUTS.has(el.tagName) || !acts)) attribute(el, 'value', action.value, model);
     if (el.tagName === 'FORM') {
       submit(el, resolved());
+      // While a service answers, the button that sent it shows that it is on its way (promising.css)
+      if (action.call && H.get(model, resolve(action.to, model))?.loading) {
+        for (const b of el.querySelectorAll('button, input')) if (b.type === 'submit') b.classList.add('promising-progress');
+      }
     } else if (INPUTS.has(el.tagName)) {
       const path = resolve(action.to, model);
       if (path) bind(el, path, model);
@@ -441,6 +445,8 @@ Promising.render = (() => {
   function act (el, action)
   {
     if (el.tagName === 'BUTTON') el.type = 'button';
+    // Going to a page: shows that it is on its way, like a link (core.js)
+    if (action.go) el.dataset.go = action.go;
     el.addEventListener('click', event => {
       event.preventDefault();
       Promising.act(action);
