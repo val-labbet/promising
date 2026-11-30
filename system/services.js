@@ -75,7 +75,7 @@ window.Promising ||= {};
     const state = () => ({ sent: kept, loading: call.loading, result: call.result, error: call.error, done: !call.loading });
     if (to) P.set(to, state());
 
-    await wait((P.services[name]?.delay ?? 300 + Math.random() * 500) + (P.slow?.() ?? 0));
+    await wait((P.services[name]?.delay ?? 300 + Math.random() * 500) + (P.slow?.('services') ?? 0));
     Object.assign(call, { result, error, loading: false });
 
     if (to) P.set(to, state());

@@ -270,14 +270,34 @@ body.dim-C .hamburger {
 
 .funneling {
   width: 100%;
-  border-collapse: collapse;
   margin: 0.5rem 0 1.5rem;
+}
+
+/* Rows as grids, not table rows: then a row can show that it is on its way like any other
+   element (promising-progress draws with ::before, which table rows handle differently) */
+.funneling,
+.funneling tbody {
+  display: block;
+}
+
+.funneling tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-bottom: 1px solid var(--border);
+}
+
+/* A name and a link: two equal columns, so the links line up */
+.funneling tr:has(> td a) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.funneling th[colspan] {
+  grid-column: 1 / -1;
 }
 
 .funneling th,
 .funneling td {
   padding: 0.45rem 0.6rem;
-  border-bottom: 1px solid var(--border);
   text-align: left;
   font-weight: normal;
 }
@@ -287,10 +307,13 @@ body.dim-C .hamburger {
   font-variant-numeric: tabular-nums;
 }
 
+.funneling-total {
+  border-bottom: 2px solid var(--text);
+}
+
 .funneling-total th,
 .funneling-total td {
   font-weight: 600;
-  border-bottom: 2px solid var(--text);
 }
 
 .funneling-row {
@@ -371,6 +394,12 @@ body.dim-C .hamburger {
 }
 
 .breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.3em 0.75em 0.3em 0.5em;
+  margin-left: -0.5em;
+  border-radius: var(--radius);
   color: var(--accent);
   text-decoration: none;
 }
@@ -383,8 +412,6 @@ body.dim-C .hamburger {
   display: inline-block;
   width: 1.4em;
   height: 1.4em;
-  vertical-align: -0.15em;
-  margin-right: 0.25em;
   stroke-width: 8;
   stroke: currentColor;
   fill: none;

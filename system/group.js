@@ -68,7 +68,7 @@ Promising.builtins ||= {};
 
   P.json = file => {
     promises[file] ||= H.request(P.data + file, { as: 'json' })
-      .then(async list => { await P.lag?.(); return list; })
+      .then(async list => { await P.lag?.('fresh'); return list; })
       .catch(error => {
         console.warn('[promising] could not load', file, error.message);
         return [];

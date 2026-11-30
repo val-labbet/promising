@@ -62,6 +62,6 @@ They are always there, also without `dimensions.yaml`. List them in it to give t
 | `dev-time` | A timeline for the point in time the site is shown at. Axioms follow. |
 | `dev-menu` | Checkboxes in the menus to hide pages, and a download of the structure without them. Hidden pages are left out of menus and search. |
 | `dev-files` | The files that have changed here, to download or undo, and upload of a file. |
-| `dev-slow` | A slow connection, to see what waiting is like: every page change, json file and service call takes longer. How much (ms, default 1500) is set under the switch, or with `slow` in `model.yaml`. |
+| `dev-slow` | A slow connection, to see what waiting is like. Three sliders under the switch, in ms: *Not cached* (a file the first time, json, the first page; 1500), *Cached* (a page change where everything is already here; 0) and *Services* (1000). Also `slow: [ - fresh: 3000, - cached: 500, - services: 2000 ]` in `model.yaml`. |
 
 Changes made with the dev dimensions stay in the browser until they are downloaded (or, later, saved through the backend). `dev-files` shows what has changed.

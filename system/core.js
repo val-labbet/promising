@@ -64,6 +64,8 @@ window.Promising ||= {};
   P.load = async path => {
     try {
       P.files[path] = await H.request(P.data + path, { bust: true });
+      // At the start the first page waits once for everything (prepare)
+      if (P.model?.page) await P.lag('fresh');
     } catch (error) {
       console.warn('[promising] could not load', path, error.message);
       P.files[path] = null;
@@ -367,10 +369,18 @@ window.Promising ||= {};
 
   // ── On its way ──────────────────────────────────────────────────────────────
 
-  // dev-slow: a slow connection, to see what it is like. Every page change, json file and
-  // service call waits model.slow ms (default 1500) more.
-  P.slow = () => P.model?.dimension?.['dev-slow'] ? Math.max(0, Number(P.model.slow ?? 1500) || 0) : 0;
-  P.lag = () => new Promise(resolve => setTimeout(resolve, P.slow()));
+  // dev-slow: a slow connection, to see what it is like. What waits how much more, in ms:
+  //   slow.fresh      what is not cached: a file the first time, the first page
+  //   slow.cached     a page change where everything is already here
+  //   slow.services   a service call (never cached)
+  P.SLOW = { fresh: 1500, cached: 0, services: 1000 };
+  P.slow = kind => {
+    if (!P.model?.dimension?.['dev-slow']) return 0;
+    const set = P.model.slow;
+    const ms = set !== null && typeof set === 'object' ? set[kind] : set;
+    return Math.max(0, Number(ms ?? P.SLOW[kind]) || 0);
+  };
+  P.lag = kind => new Promise(resolve => setTimeout(resolve, P.slow(kind)));
 
   // Something a page waits for, e.g. a json file. While a page is being prepared it is waited for
   // before the page is shown; otherwise the page is drawn again when it has come.
@@ -384,7 +394,8 @@ window.Promising ||= {};
   // is asked for, so one does not arrive at a page that then loads
   async function prepare (page)
   {
-    await P.lag();
+    // The first page: nothing is cached yet
+    await P.lag(P.model.page ? 'cached' : 'fresh');
     await loadPage(page);
     for (let round = 0; round < 5; round++) {
       const asked = waiting = [];
@@ -442,6 +453,8 @@ window.Promising ||= {};
   P.builtins.page = (vars, model) => {
     const page = P.visible(model.page, model);
     const content = P.local(page)?.content ?? P.page(page);
+    // No page yet: on its way (promising.css)
+    if (!page) return H.el('div', { class: 'promising-progress promising-page-loading', role: 'progressbar', 'aria-label': 'Loading' });
     if (!Array.isArray(content)) return H.el('p', { class: 'promising-missing' }, `[page ${page} not found]`);
     const first = P.render.entry(content[0])[0];
     const title = P.title(page);
@@ -470,6 +483,8 @@ window.Promising ||= {};
   });
 
   P.draw = () => {
+    // Before the first page is ready, e.g. the backend telling something, the bar stays
+    if (!P.model.page) return;
     derive();
     const m = P.model;
     const scroll = window.scrollY;

@@ -306,17 +306,18 @@ html.promising-split {
   align-items: center;
 }
 
-/* dev-slow: the extra wait */
+/* dev-slow: a slider for each kind of waiting */
 .promising-slow {
-  display: flex;
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr) 4.5em;
   gap: 0.5rem;
   align-items: center;
   font-size: 0.85em;
 }
 
-.promising-panel input.promising-slow-input {
-  width: 6em;
-  flex: none;
+.promising-slow output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* As wide as its text: field-sizing where the browser has it, otherwise wide enough */
@@ -731,6 +732,13 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   background-image: repeating-linear-gradient(-45deg,
     currentColor 0 8px,
     color-mix(in srgb, currentColor 60%, transparent) 8px 16px);
+}
+
+/* A page that is not there yet */
+.promising-page-loading {
+  height: 2.5rem;
+  border-radius: 6px;
+  color: var(--accent, #0055a5);
 }
 
 @media (prefers-reduced-motion: reduce) {
