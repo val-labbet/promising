@@ -111,6 +111,7 @@ A site adds its own, e.g. `config.val`, the elections.
 | `start_page` | the first page of the active structure |
 | `parent_page` | the page above this one in the structure, `{ href, title }`, or null |
 | `previous_page` | the page before; links to it and its parents get the class `related` |
+| `previous_address` | the address of the page before as it was when left, with its own parameters; what `back:` links go to |
 | `return_page` | where the login page goes afterwards: the page you came from |
 | `shared` | the entries of the shared files: `provided.shared.<name>` |
 | `backend` | `available`, `name` (of the key), `message`, `conflicts`, `log` |

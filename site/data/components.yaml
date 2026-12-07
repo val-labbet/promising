@@ -261,6 +261,15 @@
                 - item-page: '{vars.item-page}'
                 - item-param: '{vars.item-param}'
 - component:
+  - id: back
+  - vars-defaults:
+    - text: '< Tillbaka'
+  - p:
+    - class: back
+    - a:
+      - href: back:{vars.to}
+      - text: '{vars.text}'
+- component:
   - id: breadcrumb
   - if:
     - provided.parent_page:

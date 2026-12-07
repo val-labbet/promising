@@ -146,6 +146,14 @@ With two names, the first is the key: the name in an object, the place in a list
 
 `page:` links switch page without reloading, keep the back button working and can be opened in a new tab. `javascript:` and `data:` links are removed. A link can also give parameters of `asked`: `page:röstningslokal?lokal={l.id}` (the parameters are told apart before `{…}` is filled in, so a value may hold `&`). The page keeps them if its part of the structure declares them, see `asked` in [site.md](site.md).
 
+`back:` goes to the page one came from, at the address it had then, so what was open or chosen there is still open, and as far down as one was. (The back button goes back that far down too.) Arrived by a saved link there is no such page: `back:vallokaler` goes there instead, and `back:` alone to the page above. The component `back` in `components.yaml` is such a link:
+
+```yaml
+- back:
+  - to: vallokaler          # when there is no page to go back to
+  - text: < Till listan     # instead of < Tillbaka
+```
+
 ## Fields and buttons
 
 `to` binds a field to the model. Typing writes the value without redrawing the page.

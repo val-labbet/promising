@@ -357,6 +357,7 @@ Promising.render = (() => {
     if (key === 'text') return value === null || append(el, text(value, model));
 
     if (key === 'href' && typeof value === 'string' && value.startsWith('page:')) return pageLink(el, value, model);
+    if (key === 'href' && typeof value === 'string' && value.startsWith('back:')) return backLink(el, value, model);
 
     // - attr: null → an empty attribute; a {path} that is missing, null or false → no attribute
     let v = value === null ? true : resolve(value, model);
@@ -388,6 +389,20 @@ Promising.render = (() => {
       v = (at < 0 ? v : v.slice(0, at)) + '?' + params;
     }
     el.setAttribute('href', v);
+  }
+
+  // back: is the page one came from, as its address was, with what was open there. Arrived by a
+  // saved link, there is none: back:vallokaler goes there instead, back: to the page above
+  function backLink (el, value, model)
+  {
+    const p = model.provided || {};
+    if (p.previous_address && p.previous_page) {
+      el.dataset.page = p.previous_page;
+      el.dataset.back = '';
+      return el.setAttribute('href', p.previous_address);
+    }
+    const fallback = String(resolve(value.slice(5), model) ?? '') || p.parent_page?.href || p.start_page;
+    if (fallback) pageLink(el, 'page:' + fallback, model);
   }
 
   // Text with {path}: a missing path shows itself in red, an object is shown as json

@@ -33,7 +33,7 @@ The model is a plain object in five parts (docs/site.md):
                site_name, login_page, time_min, time_max, panel, shared_files …
   provided   worked out by the system before every draw; never set by hand
                user, persons, time, axiom, dimension, start_page, parent_page,
-               return_page, previous_page, shared, backend, and what site.js derives
+               return_page, previous_page, previous_address, shared, backend, and what site.js derives
   ui         how the screen is now, never shared
                menu_open, panel_open, fullscreen, menu_hidden, slow, group
   site       everything else: what forms send, and so on
@@ -213,13 +213,21 @@ window.Promising ||= {};
         await prepare(page);
         await endProgress();
         const a = P.model.asked;
-        if (page !== a.page) P.model.provided.previous_page = a.page;
+        if (page !== a.page) {
+          P.model.provided.previous_page = a.page;
+          P.model.provided.previous_address = a.page ? drawnAddress : null;
+          if (a.page) scrolls.set(drawnAddress, window.scrollY);
+        }
         prune(a, a.page, page, given);
         given = {};
         a.page = page;
         P.model.ui.menu_open = false;
         P.draw();
         document.querySelector(root).querySelector('[autofocus]')?.focus({ preventScroll: true });
+        // Back (a back: link or the back button): where one was on that page when one left it
+        const back = returning;
+        returning = false;
+        return back ? scrolls.get(drawnAddress) : undefined;
       },
     });
 
@@ -501,6 +509,7 @@ window.Promising ||= {};
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const source = event.target.closest?.('a[data-page], [data-go]');
     if (!source || source.target) return;
+    returning = 'back' in source.dataset;
     endProgress(true);
     const el = source.closest('[data-progress]') || source;
     el.classList.add('promising-progress');
@@ -567,6 +576,11 @@ window.Promising ||= {};
     if (!document.fullscreenElement && P.model.ui.fullscreen) P.set('ui.fullscreen', false);
   });
 
+  let drawnAddress = null;
+  // How far down each address was when it was left, for going back to it
+  const scrolls = new Map();
+  let returning = false;
+  addEventListener('popstate', () => { returning = true; });
   P.draw = () => {
     // Before the first page is ready, e.g. the backend telling something, the bar stays
     if (!P.model.asked?.page) return;
@@ -595,6 +609,8 @@ window.Promising ||= {};
       document.querySelector(root)?.querySelector('[autofocus]')?.focus({ preventScroll: true });
     }
     for (const fn of drawers) fn(m);
+    // The address of what is drawn, all of it, for a link back here from the next page
+    drawnAddress = P.router.url(page);
     window.scrollTo(0, scroll);
   };
 

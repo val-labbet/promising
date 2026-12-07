@@ -5,10 +5,8 @@
   - as: utlandsmyndighet
   - h1:
     - text: '{utlandsmyndighet.NAMN || Ny utlandsmyndighet}'
-  - p:
-    - a:
-      - href: page:utlandsmyndigheter
-      - text: '< Alla utlandsmyndigheter'
+  - back:
+    - to: utlandsmyndigheter
   - form:
     - class: lokal-form
     - to: site.utlandsmyndighet

@@ -5,10 +5,8 @@
   - as: röstningslokal
   - h1:
     - text: '{röstningslokal.LOKAL || Ny röstningslokal}'
-  - p:
-    - a:
-      - href: page:röstningslokaler-översikt
-      - text: '< Alla röstningslokaler'
+  - back:
+    - to: röstningslokaler-översikt
   - form:
     - class: lokal-form
     - to: site.röstningslokal

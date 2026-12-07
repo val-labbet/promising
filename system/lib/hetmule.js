@@ -190,8 +190,9 @@ window.H = (() => {
       async go (page, replace = false)
       {
         history[replace ? 'replaceState' : 'pushState'](null, '', r.url(page));
-        await show(page);
-        if (!replace) scrollTo(0, 0);
+        const y = await show(page);
+        // render may say where to scroll to, e.g. where one was on a page one goes back to
+        if (!replace || typeof y === 'number') scrollTo(0, typeof y === 'number' ? y : 0);
       },
 
       // Rewrite the address without rendering, e.g. when something in params has changed
@@ -201,13 +202,14 @@ window.H = (() => {
     async function show (page)
     {
       r.current = page;
-      await render(page);
+      return render(page);
     }
 
     // arrive gets the other parameters of an address one goes to, before it is shown
-    addEventListener('popstate', () => {
+    addEventListener('popstate', async () => {
       arrive(params());
-      show(params()[param] || start);
+      const y = await show(params()[param] || start);
+      if (typeof y === 'number') scrollTo(0, y);
     });
 
     // Plain links to this page, e.g. <a href="?page=about">, switch page without reloading

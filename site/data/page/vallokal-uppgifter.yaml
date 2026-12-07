@@ -5,10 +5,8 @@
   - as: vallokal
   - h1:
     - text: '{vallokal.LOKAL || Ny vallokal}'
-  - p:
-    - a:
-      - href: page:vallokaler
-      - text: '< Alla vallokaler'
+  - back:
+    - to: vallokaler
   - form:
     - class: lokal-form
     - to: site.vallokal
