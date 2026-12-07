@@ -157,6 +157,20 @@ They use the same one-key entries as pages, so the system can both read them and
       - color: '#1a6e3c'
 ```
 
+A structure can use another, as components use components: an entry named after it is replaced by its pages, where it stands. At the top they are the structure's own pages, inside a page they are the pages below it.
+
+```yaml
+- structure:
+  - id: valgeografi
+  - lokaler: []                 # the pages of lokaler, at the top
+  - structure:
+    - href: valkretsar
+    - title: Valkretsar
+    - valdistrikt: []           # the pages of valdistrikt, below valkretsar
+```
+
+The pages are the same wherever they are used, with their `title`, `icon`, `requires` and `asked`. A structure cannot be called as a key of a page (`href`, `title`, `icon`, `color`, `structure`, `requires`, `asked`, `open`), and structures that use each other in a circle are stopped with a warning. `meta/structures` shows where one is used: `↳ lokaler`.
+
 ```yaml
 # persons.yaml – anything you like besides id
 - person:

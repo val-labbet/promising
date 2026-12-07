@@ -132,11 +132,42 @@ window.Promising ||= {};
     P.model.site = { ...P.model.site, ...file.site };
   }
 
+  // A structure can use another, as components use components: an entry named after it
+  // (- lokaler: []) is replaced by its pages, where it stands. At the top of a structure they
+  // are its pages, inside a page they are the pages below it. The keys of a page cannot be
+  // the name of a structure.
+  const NODE_KEYS = ['id', 'href', 'title', 'icon', 'color', 'structure', 'requires', 'asked', 'open'];
+  P.NODE_KEYS = NODE_KEYS;
+
+  function included (file)
+  {
+    const list = Array.isArray(file) ? file : [];
+    const entries = Object.fromEntries(list
+      .filter(e => P.records.isEntries(e?.structure))
+      .map(e => [String(e.structure.find(x => 'id' in x)?.id), e.structure]));
+    for (const id of Object.keys(entries)) {
+      if (NODE_KEYS.includes(id)) console.warn(`[promising] a structure cannot be called ${id}: it is a key of a page`);
+    }
+    const expand = (items, trail) => items.flatMap(entry => {
+      const [key, value] = Object.entries(entry ?? {})[0] ?? [];
+      if (key === 'structure' && P.records.isEntries(value)) return [{ structure: expand(value, trail) }];
+      if (NODE_KEYS.includes(key) || !(key in entries)) return [entry];
+      if (trail.includes(key)) {
+        console.warn(`[promising] structures use each other in a circle: ${[...trail, key].join(' → ')}`);
+        return [];
+      }
+      return expand(entries[key].filter(e => !('id' in e)), [...trail, key]);
+    });
+    return list.map(e => P.records.isEntries(e?.structure)
+      ? { structure: expand(e.structure, [String(e.structure.find(x => 'id' in x)?.id)]) }
+      : e);
+  }
+
   // Make the meta files into the objects the system works with
   function apply ()
   {
     const file = name => P.files[name + '.yaml'];
-    P.structures = Object.fromEntries(P.records.all(file('structures'), 'structure', ['structure']).map(s => [s.id, s.structure || []]));
+    P.structures = Object.fromEntries(P.records.all(included(file('structures')), 'structure', ['structure']).map(s => [s.id, s.structure || []]));
     P.persons = P.records.all(file('persons'), 'person');
     P.components = {};
     for (const entry of file('components') || []) {
@@ -556,6 +587,7 @@ window.Promising ||= {};
     // Active dimensions as classes on body: dim-logged-in, dim-dev-code …
     for (const c of [...document.body.classList]) if (c.startsWith('dim-')) document.body.classList.remove(c);
     for (const [id, on] of Object.entries(m.provided.dimension || {})) if (on) document.body.classList.add('dim-' + id);
+    P.dimensions.style(m);
     document.body.classList.toggle('fullscreen', !!m.ui.fullscreen);
     fullscreen(m.ui.fullscreen || false);
     // Focus that went with the old page (a button that is gone, a field drawn anew) goes to autofocus

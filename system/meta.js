@@ -154,23 +154,35 @@ Promising.builtins ||= {};
     const active = (model.asked.structure || 'default') === s.id;
     return card('structure', s.id, s.id,
       active ? H.el('p', H.el('strong', 'The active structure.')) : button('Use this structure', () => P.set('asked.structure', s.id)),
-      tree(s.structure || []));
+      tree(Array.isArray(raw) ? raw : []));
   };
 
-  function tree (items)
+  // The pages as written, with the structures used inside it shown where they are used
+  function tree (entries)
   {
+    const items = entries.filter(e => {
+      const key = Object.keys(e ?? {})[0];
+      return (key === 'structure' && P.records.isEntries(e.structure)) || (key && !P.NODE_KEYS.includes(key) && key in P.structures);
+    });
     if (!items.length) return null;
-    return H.el('ul', { class: 'meta-tree' }, items.map(item => {
+    return H.el('ul', { class: 'meta-tree' }, items.map(e => {
+      const key = Object.keys(e)[0];
+      if (key !== 'structure') {
+        return H.el('li', { class: 'meta-included' }, '↳ ', H.el('a', { href: '#structure-' + key }, key),
+          H.el('small', ` ${P.pages_in(P.structures[key]).length} pages`));
+      }
+      const item = record(e.structure, ['structure']);
       const missing = P.files[P.file(item.href)] === null;
       const { href, title, structure, ...rest } = item;
+      const shown = Object.entries(rest).filter(([k]) => !(k in P.structures));
       return H.el('li',
         H.el('span', { class: 'meta-node' },
           item.icon && H.el('span', item.icon + ' '),
           item.color && H.el('span', { class: 'meta-swatch', style: { background: item.color } }),
           H.el('strong', title ?? href), ' ', pageLink(href),
           missing && H.el('span', { class: 'promising-missing' }, ' no file'),
-          Object.keys(rest).length > 0 && H.el('small', ' ' + Object.entries(rest).map(([k, v]) => `${k}: ${v}`).join(', '))),
-        tree(structure || []));
+          shown.length > 0 && H.el('small', ' ' + shown.map(([k, v]) => `${k}: ${v}`).join(', '))),
+        tree(e.structure));
     }));
   }
 
@@ -203,8 +215,9 @@ Promising.builtins ||= {};
           disabled: !state?.allowed,
           onchange: event => P.set(`asked.dimension.${d.id}`, event.target.checked),
         }),
-        ' ', H.el('code', `provided.dimension.${d.id}`), ' ', H.el('code', `.dim-${d.id}`)),
-      fields(d, ['id', 'title']));
+        ' ', H.el('code', `provided.dimension.${d.id}`), ' ', H.el('code', `.dim-${d.id}`),
+        d.css && [' ', H.el('a', { href: String(d.css), target: '_blank' }, H.el('code', String(d.css)))]),
+      fields(d, ['id', 'title', 'css']));
   };
 
 

@@ -31,6 +31,7 @@
 - dimension:
   - id: C
   - title: C - Central valadministratör
+  - css: dim/C.css
 - dimension:
   - id: X
   - title: X - Metaadmin

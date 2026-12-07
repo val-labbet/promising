@@ -169,6 +169,12 @@
         - href: utlandsmyndighet
         - title: Utlandsmyndighet
 - structure:
+  - id: valgeografi
+  - structure:
+    - href: valgeografi
+    - title: Valgeografi
+    - lokaler: []
+- structure:
   - id: meta
   - structure:
     - href: meta/pages

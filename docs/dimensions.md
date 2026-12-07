@@ -38,6 +38,22 @@ An active dimension shows up in three places:
 body.dim-partifunktionar .internal-note { display: block; }
 ```
 
+A dimension that changes much of the look can have a css file of its own, relative to the site. It holds only while the dimension is on, so its rules need no `body.dim-<id>` in front, and `site.css` stays free of them:
+
+```yaml
+- dimension:
+  - id: C
+  - title: C - Central valadministratör
+  - css: dim/C.css
+```
+
+```css
+/* site/dim/C.css */
+footer { border-top: 10px solid #db8030; }
+```
+
+The files come after `site.css`, in the order of `dimensions.yaml`, so with two on the later one wins where they differ. They are all loaded from the start, so switching is at once.
+
 ## The panel
 
 The panel is open while `ui.panel_open` is true; the site decides where the button is:
@@ -60,7 +76,7 @@ It has sections that open one by one (which are open is kept in the browser). A 
 | Simulate | the point in time, `dev-slow` | the time when moved from now, and *Slow* |
 | The model | the model as a tree: change values, add new ones | |
 
-A dimension the current page never asks about is greyed: no condition read `provided.dimension.<id>` while the page was drawn (`provided.dimension in (…)` counts), and no css rule has `.dim-<id>`. Switching it on changes nothing on that page.
+A dimension the current page never asks about is greyed: no condition read `provided.dimension.<id>` while the page was drawn (`provided.dimension in (…)` counts), no css rule has `.dim-<id>`, and it has no `css` file. Switching it on changes nothing on that page.
 
 The titles can be the site's own, in `model.yaml` under `config`:
 

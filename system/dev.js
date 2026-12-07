@@ -263,8 +263,10 @@ window.Promising ||= {};
 
 
   // Whether the page asks about a dimension: a condition read dimension.<id> in the last draw
-  // (provided.dimension in (V, P) reads provided.dimension.V and .P), or the css has a rule with .dim-<id>
-  const asked = id => !!P.read?.has('provided.dimension.' + id) || styled().has(id);
+  // (provided.dimension in (V, P) reads provided.dimension.V and .P), the css has a rule with .dim-<id>,
+  // or the dimension has a css file of its own
+  const asked = id => !!P.read?.has('provided.dimension.' + id) || styled().has(id)
+    || !!P.dimensions.list().find(d => d.id === id)?.css;
 
   let styledIds = null;
   function styled ()

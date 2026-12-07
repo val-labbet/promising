@@ -1,0 +1,16 @@
+- p:
+  - text: Alla geografiska enheter som påverkar val.
+- block-link:
+  - href: page:lokaler
+  - title: Administrativ indelning
+  - color: gold
+  - text: Län, kommuner, adresspunkter. Sådan indelning som egentligen inte har med val att göra.
+- block-link:
+  - href: page:lokaler
+  - title: Valindelning
+  - color: darkgray
+  - text: Valområden, valkretsar, valdistrikt. Områden som valadministrationen har hand om.
+- block-link:
+  - href: page:lokaler
+  - color: hotpink
+  - text: Fysiska platser där man kan rösta
