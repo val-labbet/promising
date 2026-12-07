@@ -6,12 +6,12 @@
   - name: VALDISTRIKT
   - label: LOKAL
   - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
-  - open: vallokaler.öppen
+  - open: asked.öppen
   - total: Totalt
   - item-page: vallokal-uppgifter
   - item-param: valdistrikt
 - button:
   - text: + Ny vallokal
-  - to: valdistrikt
+  - to: asked.valdistrikt
   - value: null
   - go: vallokal-uppgifter

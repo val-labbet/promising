@@ -1,6 +1,6 @@
 - p:
   - text: Om du är utomlands kan du rösta på svenska ambassader och konsulat.
 - if:
-  - axiom.utlandsröstning-aktivt:
+  - provided.axiom.utlandsröstning-aktivt:
     - p:
       - text: Röstmottagningen är öppen.

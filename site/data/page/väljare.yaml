@@ -9,11 +9,11 @@
       - class: block-link-title
       - text: Min rösträtt
     - if:
-      - '!user.personnummer':
+      - '!provided.user.personnummer':
         - p:
           - text: Du måste vara inloggad för att se din rösträtt
           - class: block-link-text
-      - user.rösträtt:
+      - provided.user.rösträtt:
         - val-chips: []
       - else:
         - p:

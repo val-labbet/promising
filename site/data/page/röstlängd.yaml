@@ -4,12 +4,12 @@
   - dt:
     - text: Namn
   - dd:
-    - text: '{user.namn.fnamn} {user.namn.enamn}'
+    - text: '{provided.user.namn.fnamn} {provided.user.namn.enamn}'
   - dt:
     - text: Personnummer
   - dd:
-    - text: '{user.personnummer}'
+    - text: '{provided.user.personnummer}'
   - dt:
     - text: Röstlängdsnummer
   - dd:
-    - text: '{user.röstlängdsnr.komplett}'
+    - text: '{provided.user.röstlängdsnr.komplett}'

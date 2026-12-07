@@ -1,50 +1,50 @@
 - if:
-  - user.personnummer:
+  - provided.user.personnummer:
     - button:
       - text: Logga ut
-      - to: user_id
+      - to: asked.user
       - value: O
     - dl:
       - dt:
         - text: Namn
       - dd:
-        - text: '{user.namn.fnamn} {user.namn.enamn}'
+        - text: '{provided.user.namn.fnamn} {provided.user.namn.enamn}'
       - dt:
         - text: Personnummer
       - dd:
-        - text: '{user.personnummer}'
+        - text: '{provided.user.personnummer}'
       - dt:
         - text: Röstlängdsnummer
       - dd:
-        - text: '{user.röstlängdsnr.komplett}'
+        - text: '{provided.user.röstlängdsnr.komplett}'
       - dt:
         - text: Riksdag
       - dd:
-        - text: '{user.rösträtt.rd}'
+        - text: '{provided.user.rösträtt.rd}'
       - dt:
         - text: Regionfullmäktige
       - dd:
-        - text: '{user.rösträtt.rf}'
+        - text: '{provided.user.rösträtt.rf}'
       - dt:
         - text: Kommunfullmäktige
       - dd:
-        - text: '{user.rösträtt.kf}'
+        - text: '{provided.user.rösträtt.kf}'
       - dt:
         - text: Folkomröstning
       - dd:
-        - text: '{user.rösträtt.fo}'
+        - text: '{provided.user.rösträtt.fo}'
       - dt:
         - text: Europaparlamentet
       - dd:
-        - text: '{user.rösträtt.eu}'
+        - text: '{provided.user.rösträtt.eu}'
       - dt:
         - text: Sametinget
       - dd:
-        - text: '{user.rösträtt.st}'
+        - text: '{provided.user.rösträtt.st}'
       - dt:
         - text: Syfte (testperson)
       - dd:
-        - text: '{user.syfte}'
+        - text: '{provided.user.syfte}'
     - block-link:
       - href: page:mina-data
       - title: Mina data

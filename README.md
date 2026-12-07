@@ -32,9 +32,9 @@ To save changes, add a key from `private/config.json` once: `site/?key=…` (see
 
 ```yaml
 - p:
-  - text: Hej {user.namn.fnamn}!
+  - text: Hej {provided.user.namn.fnamn}!
 - if:
-  - user.rösträtt.rd:
+  - provided.user.rösträtt.rd:
     - block-link:
       - href: page:rösträtt
       - text: Du får rösta i riksdagsvalet.
@@ -59,7 +59,7 @@ site/data/page/*.yaml     one file per page
 
 Every change goes through `Promising.set(path, value)`, which works out the axioms and dimensions again and redraws the page from the model.
 
-The ⚙ in the foot opens the panel. There you switch on dimensions, among them the tools for building the site: edit text and yaml in place, see the variables, change the model, switch test person and point in time.
+The ⚙ in the foot opens the panel. There you edit text and yaml in place, see the variables, switch test person, dimensions and structure, see the axioms, move the point in time and change the model.
 
 ## Docs
 

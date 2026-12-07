@@ -1,7 +1,7 @@
 - find:
   - in: utlmynd.json
   - key: LANDKOD, NAMN
-  - value: '{myndighet}'
+  - value: '{asked.myndighet}'
   - as: utlandsmyndighet
   - h1:
     - text: '{utlandsmyndighet.NAMN || Ny utlandsmyndighet}'
@@ -11,7 +11,7 @@
       - text: '< Alla utlandsmyndigheter'
   - form:
     - class: lokal-form
-    - to: utlandsmyndighet
+    - to: site.utlandsmyndighet
     - label:
       - for: NAMN
       - text: Namn

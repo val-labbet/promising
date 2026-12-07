@@ -79,11 +79,71 @@ Promising.builtins ||= {};
   B.person = (vars, model, raw) => {
     const p = record(raw);
     const name = p.namn?.komplett ?? p.name ?? p.id;
-    const active = String(p.id) === String(model.user_id);
+    const active = String(p.id) === String(model.asked.user);
     return card('person', p.id, name,
       p.syfte && H.el('p', { class: 'meta-purpose' }, p.syfte),
-      active ? H.el('p', H.el('strong', 'Logged in now.')) : button('Log in as ' + name, () => P.set('user_id', p.id)),
+      active ? H.el('p', H.el('strong', 'Logged in now.')) : button('Log in as ' + name, () => P.set('asked.user', p.id)),
       H.el('details', H.el('summary', 'All fields'), fields(p, ['id', 'syfte'])));
+  };
+
+
+  // meta/persons: all persons in one table, a row each, so their fields can be compared.
+  // A field that is an object becomes a column per value, e.g. namn.fnamn and namn.enamn,
+  // with the object's name small in front and the columns of one object kept together.
+  P.page_draw['meta/persons'] = (nodes, model) => {
+    const persons = nodes.filter(n => P.render.entry(n)[0] === 'person').map(n => record(n.person));
+    if (!persons.length) return hint('No persons in persons.yaml.');
+    const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0;
+    // A field that is an object for one person is columns for all (funk: null elsewhere)
+    const objects = new Set();
+    const find = (obj, prefix) => Object.entries(obj).forEach(([k, v]) => {
+      if (isObject(v)) { objects.add([...prefix, k].join('.')); find(v, [...prefix, k]); }
+    });
+    persons.forEach(p => find(p, []));
+    const columns = [];
+    const add = (obj, prefix) => {
+      for (const [k, v] of Object.entries(obj)) {
+        const path = [...prefix, k];
+        if (isObject(v)) add(v, path);
+        else if (!objects.has(path.join('.')) && !columns.some(c => c.join('.') === path.join('.'))) {
+          // After the last column of the same object, so an object's columns stay together
+          const at = columns.findLastIndex(c => c.length > 1 && c[0] === path[0]);
+          columns.splice(at < 0 || prefix.length === 0 ? columns.length : at + 1, 0, path);
+        }
+      }
+    };
+    for (const p of persons) add(Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'id')), []);
+    const group = c => (c.length > 1 ? c.slice(0, -1).join('.') : null);
+    const starts = columns.map((c, i) => group(c) !== null && group(c) !== group(columns[i - 1] ?? []));
+    const shade = [];
+    columns.forEach((c, i) => { shade[i] = group(c) === null ? false : starts[i] ? !shade.findLast((x, j) => j < i && group(columns[j]) !== null) : shade[i - 1]; });
+    const cls = i => [group(columns[i]) !== null && 'meta-in-object', starts[i] && 'meta-object-start', shade[i] && 'meta-object-shade'];
+    const missing = () => H.el('span', { class: 'meta-absent', title: 'Not there' }, '–');
+    return H.el('div', { class: 'meta-table-wrap' }, H.el('table', { class: 'meta-table' },
+      H.el('thead', H.el('tr',
+        H.el('th', { scope: 'col' }, 'person'),
+        columns.map((c, i) => H.el('th', { scope: 'col', class: cls(i), title: c.join('.') },
+          c.length > 1 && H.el('span', { class: 'meta-object' }, c.slice(0, -1).join('.') + '.'), c.at(-1))))),
+      H.el('tbody', persons.map(p => {
+        const name = p.namn?.komplett ?? p.name ?? p.id;
+        const active = String(p.id) === String(model.asked.user);
+        return H.el('tr', { id: `person-${p.id}`, class: active && 'meta-active' },
+          H.el('th', { scope: 'row' },
+            H.el('strong', name), ' ', H.el('code', { class: 'meta-id' }, p.id ?? '(no id)'),
+            (p.id === undefined || p.id === null) && H.el('span', { class: 'promising-missing' }, ' needs an id'),
+            p.id !== undefined && duplicate('person', p.id) && H.el('span', { class: 'promising-missing' }, ' the id is used more than once'),
+            H.el('br'),
+            active ? H.el('small', 'Logged in now') : button('Log in', () => P.set('asked.user', p.id))),
+          columns.map((c, i) => {
+            // Where an object is null (or not an object), its columns show that, dimmed
+            let v = p, whole = false;
+            for (const k of c) {
+              if (v === null || typeof v !== 'object' || Array.isArray(v)) { whole = v !== undefined; break; }
+              v = v[k];
+            }
+            return H.el('td', { class: [cls(i), whole && 'meta-whole'] }, v === undefined ? missing() : value(v));
+          }));
+      }))));
   };
 
 
@@ -91,9 +151,9 @@ Promising.builtins ||= {};
 
   B.structure = (vars, model, raw) => {
     const s = record(raw, ['structure']);
-    const active = (model.structure || 'default') === s.id;
+    const active = (model.asked.structure || 'default') === s.id;
     return card('structure', s.id, s.id,
-      active ? H.el('p', H.el('strong', 'The active structure.')) : button('Use this structure', () => P.set('structure', s.id)),
+      active ? H.el('p', H.el('strong', 'The active structure.')) : button('Use this structure', () => P.set('asked.structure', s.id)),
       tree(s.structure || []));
   };
 
@@ -119,12 +179,12 @@ Promising.builtins ||= {};
 
   B.axiom = (vars, model, raw) => {
     const a = record(raw);
-    const on = model.axiom?.[a.id];
-    const news = model.axiom?.[a.id + '-news'];
+    const on = model.provided.axiom?.[a.id];
+    const news = model.provided.axiom?.[a.id + '-news'];
     return card('axiom', a.id, a.id,
       H.el('p', { class: 'meta-state' },
         H.el('span', { class: ['meta-value', on ? 'meta-true' : 'meta-false'] }, on ? 'true' : 'false'),
-        ' ', H.el('code', `axiom.${a.id}`),
+        ' ', H.el('code', `provided.axiom.${a.id}`),
         news && [' – ', H.el('em', news)]),
       fields(a, ['id']));
   };
@@ -141,9 +201,9 @@ Promising.builtins ||= {};
           type: 'checkbox',
           checked: !!state?.on,
           disabled: !state?.allowed,
-          onchange: event => P.set(`dimension.${d.id}`, event.target.checked),
+          onchange: event => P.set(`asked.dimension.${d.id}`, event.target.checked),
         }),
-        ' ', H.el('code', `dimension.${d.id}`), ' ', H.el('code', `.dim-${d.id}`)),
+        ' ', H.el('code', `provided.dimension.${d.id}`), ' ', H.el('code', `.dim-${d.id}`)),
       fields(d, ['id', 'title']));
   };
 
@@ -215,7 +275,7 @@ Promising.builtins ||= {};
     const id = Date.now().toString(36);
     const entry = { link: P.records.write({ id, title: title || id, ...P.state() }) };
     P.replace(path, [...(Array.isArray(P.files[path]) ? P.files[path] : []), entry]);
-    if (P.model.backend?.name) await P.backend.save(path);
+    if (P.model.provided.backend?.name) await P.backend.save(path);
   };
 
 
@@ -233,7 +293,7 @@ Promising.builtins ||= {};
       const own = (P.page(page) || []).filter(n => P.render.entry(n)[0] === kind && Array.isArray(n[kind]));
       if (!own.length) return null;
       // Worked out here as they would be on their page, after the global ones
-      const seen = kind === 'axiom' ? { ...model, axiom: { ...model.axiom } } : model;
+      const seen = kind === 'axiom' ? { ...model, provided: { ...model.provided, axiom: { ...model.provided.axiom } } } : model;
       if (kind === 'axiom') P.axioms.add(P.local(page).axioms, seen);
       return H.el('section', { class: 'meta-local' },
         H.el('h2', 'Local to ', H.el('a', { href: P.router.url(page), 'data-page': page }, page)),
@@ -285,7 +345,7 @@ Promising.builtins ||= {};
 
   // ── meta/pages: the overview ────────────────────────────────────────────────
 
-  P.system_pages['meta/pages'] = [{ 'meta-now': [] }, { 'meta-changes': [] }, { 'meta-links': [] }, { pages: [] }];
+  P.system_pages['meta/pages'] = [{ 'meta-menu': [] }, { 'meta-now': [] }, { 'meta-changes': [] }];
 
   const section = (title, ...content) => H.el('section', { class: 'meta-card' }, H.el('h2', title), content);
   const row = (name, ...content) => [H.el('dt', name), H.el('dd', content)];
@@ -300,20 +360,21 @@ Promising.builtins ||= {};
   }
 
   B['meta-now'] = (vars, model) => {
-    const person = P.persons.find(p => String(p.id) === String(model.user_id));
-    const truths = Object.keys(model.axiom || {}).filter(k => !k.endsWith('-news') && model.axiom[k]);
+    const person = model.provided.user;
+    const axiom = model.provided.axiom || {};
+    const truths = Object.keys(axiom).filter(k => !k.endsWith('-news') && axiom[k]);
     return section('Now', H.el('dl', { class: 'meta-fields' },
-      row('Person', person ? `${person.namn?.komplett ?? person.name ?? person.id} (${person.id})` : String(model.user_id ?? '–')),
-      row('Time', String(model.time).replace('T', ' ').slice(0, 16)),
-      row('Structure', String(model.structure)),
+      row('Person', person ? `${person.namn?.komplett ?? person.name ?? person.id} (${person.id})` : String(model.asked.user ?? '–')),
+      row('Time', String(model.provided.time).replace('T', ' ').slice(0, 16)),
+      row('Structure', String(model.asked.structure)),
       row('Dimensions', P.dimensions.chosen(model).join(', ') || '–'),
       row('True axioms', truths.length ? truths.map((a, i) => [i ? ', ' : '', H.el('a', { href: P.router.url('meta/axioms') + '#axiom-' + a }, a)]) : '–'),
-      model.backend?.name && row('Saving as', model.backend.name)));
+      model.provided.backend?.name && row('Saving as', model.provided.backend.name)));
   };
 
   B['meta-changes'] = (vars, model) => {
     const changed = P.changed();
-    const b = model.backend;
+    const b = model.provided.backend;
     const save = !!b?.name;
     const time = t => String(t).replace('T', ' ').slice(0, 16);
     return section('Changes',
@@ -329,6 +390,15 @@ Promising.builtins ||= {};
         : b.log?.length ? H.el('ul', { class: 'meta-log' }, b.log.map(e => H.el('li',
           H.el('time', { datetime: e.time }, time(e.time)), ' ', H.el('strong', e.name), ' ', fileLink(e.file))))
         : hint('Nothing saved yet.'));
+  };
+
+  // The meta pages: the meta structure below meta/pages, or all of it, or just the files
+  B['meta-menu'] = (vars, model) => {
+    const META_PAGES = ['structures', 'axioms', 'persons', 'components', 'dimensions', 'model', 'links', 'services'];
+    const menu = !P.structures.meta ? null
+      : P.path('meta/pages', P.structure('meta')) ? P.builtins.menu({ structure: 'meta', root: 'meta/pages' }, model)
+      : P.builtins.menu({ structure: 'meta' }, model);
+    return section('Meta pages', menu ?? H.el('ul', META_PAGES.map(n => H.el('li', pageLink('meta/' + n)))));
   };
 
   B['meta-links'] = () => {

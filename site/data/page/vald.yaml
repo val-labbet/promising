@@ -1,7 +1,7 @@
 - p:
   - text: Information om mitt uppdrag som vald representant.
 - if:
-  - user.parti.vald:
+  - provided.user.parti.vald:
     - p:
       - text: Jag är vald
     - ul:
@@ -9,7 +9,7 @@
         - text: Se var mina personröster finns.
   - else:
     - if:
-      - user.parti.kand:
+      - provided.user.parti.kand:
         - p:
           - text: Jag är inte vald, men jag har kandiderat
       - else:

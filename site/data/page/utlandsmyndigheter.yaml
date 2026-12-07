@@ -5,12 +5,12 @@
   - by: LAND
   - name: NAMN
   - key: LANDKOD, NAMN
-  - open: utlandsmyndigheter.öppen
+  - open: asked.öppen
   - total: Totalt
   - item-page: utlandsmyndighet
   - item-param: myndighet
 - button:
   - text: + Ny utlandsmyndighet
-  - to: myndighet
+  - to: asked.myndighet
   - value: null
   - go: utlandsmyndighet

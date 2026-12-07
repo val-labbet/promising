@@ -2,7 +2,7 @@
   - text: Ange personnummer för att kontrollera om en förtidsröst finns registrerad.
 - form:
   - call: folkbokföring
-  - to: snabbfråga
+  - to: site.snabbfråga
   - label:
     - for: snabbfråga-personnummer
     - text: Personnummer
@@ -10,17 +10,17 @@
     - id: snabbfråga-personnummer
     - name: personnummer
     - type: text
-    - value: '{snabbfråga.sent.personnummer}'
+    - value: '{site.snabbfråga.sent.personnummer}'
     - required: null
   - button:
     - text: Sök
 - if:
-  - snabbfråga.loading:
+  - site.snabbfråga.loading:
     - p:
       - text: Söker…
-  - snabbfråga.error:
+  - site.snabbfråga.error:
     - p:
-      - text: '{snabbfråga.error}'
-  - snabbfråga.result:
+      - text: '{site.snabbfråga.error}'
+  - site.snabbfråga.result:
     - p:
-      - text: Ingen registrerad förtidsröst hittad för {snabbfråga.result.namn.komplett} ({snabbfråga.sent.personnummer}).
+      - text: Ingen registrerad förtidsröst hittad för {site.snabbfråga.result.namn.komplett} ({site.snabbfråga.sent.personnummer}).

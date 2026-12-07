@@ -196,6 +196,10 @@ body.dim-C .hamburger {
   content: '< ';
 }
 
+.meta-card .menu-level-0 > li:first-child > a::before {
+  content: none;
+}
+
 .menu .menu {
   margin: 0 0 0 1rem;
 }

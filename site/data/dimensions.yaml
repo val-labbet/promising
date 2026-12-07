@@ -39,28 +39,16 @@
   - title: S - Sök skyddade uppgifter
 - dimension:
   - id: dev-text
-  - title: Ändra text
+  - title: Ändra text direkt i sidan
 - dimension:
   - id: dev-code
-  - title: Redigera yaml
+  - title: Ändra yaml
 - dimension:
   - id: dev-variables
-  - title: Visa variabler
-- dimension:
-  - id: dev-model
-  - title: Modellen
-- dimension:
-  - id: dev-persons
-  - title: Testpersoner
-- dimension:
-  - id: dev-time
-  - title: Tidpunkt
+  - title: Visa variabler i sidan
 - dimension:
   - id: dev-menu
   - title: Menysynlighet
 - dimension:
-  - id: dev-files
-  - title: Filer
-- dimension:
   - id: dev-slow
-  - title: Långsamt nät
+  - title: Långsam uppkoppling

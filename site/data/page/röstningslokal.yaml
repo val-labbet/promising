@@ -1,7 +1,7 @@
 - find:
   - in: röstningslokaler.json
   - key: LÄNSKOD, KOMMUNKOD, LOKAL, GATUADRESS
-  - value: '{lokal}'
+  - value: '{asked.lokal}'
   - as: röstningslokal
   - h1:
     - text: '{röstningslokal.LOKAL || Ny röstningslokal}'
@@ -11,7 +11,7 @@
       - text: '< Alla röstningslokaler'
   - form:
     - class: lokal-form
-    - to: röstningslokal
+    - to: site.röstningslokal
     - label:
       - for: LOKAL
       - text: Lokal

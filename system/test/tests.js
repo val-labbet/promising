@@ -137,7 +137,7 @@ test('_: a key that starts with _ is switched off',
   () => {
     eq(render([{ p: [{ _class: 'x' }, { text: 'a' }] }, { _p: [{ text: 'b' }] }]), '<p>a</p>');
     eq(render([{ if: [{ _ok: [{ p: [{ text: 'a' }] }] }, { else: [{ p: [{ text: 'b' }] }] }] }], { ok: true }), '<p data-if="else">b</p>');
-    eq(render([{ _p: [{ text: 'b' }] }], { dimension: { 'dev-variables': true } }), '<p class="promising-off" data-off="_p">b</p>');
+    eq(render([{ _p: [{ text: 'b' }] }], { provided: { dimension: { 'dev-variables': true } } }), '<p class="promising-off" data-off="_p">b</p>');
     eq(Promising.records.read([{ a: 1 }, { _b: 2 }]), { a: 1 });
   });
 
@@ -256,19 +256,21 @@ test('in: one of several',
 
 group('Axioms', 'Statements about the model, true or false, worked out again on every change. See docs/axioms.md.');
 
-const axioms = (file, model) => {
+// The model as the axioms see it: what the test gives, in provided
+const axioms = (file, provided) => {
+  const model = provided.provided ? provided : { provided };
   Promising.axioms.read(file);
   Promising.axioms.evaluate(model);
-  return model.axiom;
+  return model.provided.axiom;
 };
 
 test('condition: when, all, any',
   'All of when and all must hold, and at least one of any. text is the news while it is true.',
   () => {
     const file = [
-      { axiom: [{ id: 'adult' }, { when: 'user.alder >= 18' }, { text: 'Du får rösta.' }] },
-      { axiom: [{ id: 'eu' }, { all: ['axiom.adult', 'user.eu'] }] },
-      { axiom: [{ id: 'some' }, { any: ['user.eu', 'user.rd'] }] },
+      { axiom: [{ id: 'adult' }, { when: 'provided.user.alder >= 18' }, { text: 'Du får rösta.' }] },
+      { axiom: [{ id: 'eu' }, { all: ['provided.axiom.adult', 'provided.user.eu'] }] },
+      { axiom: [{ id: 'some' }, { any: ['provided.user.eu', 'provided.user.rd'] }] },
     ];
     eq(axioms(file, { user: { alder: 20, eu: true } }), { adult: true, 'adult-news': 'Du får rösta.', eu: true, 'eu-news': null, some: true, 'some-news': null });
     eq(axioms(file, { user: { alder: 16 } }), { adult: false, 'adult-news': null, eu: false, 'eu-news': null, some: false, 'some-news': null });
@@ -277,16 +279,17 @@ test('condition: when, all, any',
 test('more axioms, e.g. a page\'s own',
   'add works out more axioms after the others: they can use them, and one with the same id wins.',
   () => {
-    const model = { fr: { bild: true } };
-    axioms([{ axiom: [{ id: 'base' }, { when: 'fr' }] }, { axiom: [{ id: 'same' }, { when: 'nope' }] }], model);
-    Promising.axioms.add([{ id: 'step', all: ['axiom.base', 'fr.bild'] }, { id: 'same', when: 'fr.bild' }], model);
-    eq([model.axiom.base, model.axiom.step, model.axiom.same], [true, true, true]);
+    const model = { provided: {}, site: { fr: { bild: true } } };
+    axioms([{ axiom: [{ id: 'base' }, { when: 'site.fr' }] }, { axiom: [{ id: 'same' }, { when: 'nope' }] }], model);
+    Promising.axioms.add([{ id: 'step', all: ['provided.axiom.base', 'site.fr.bild'] }, { id: 'same', when: 'site.fr.bild' }], model);
+    const a = model.provided.axiom;
+    eq([a.base, a.step, a.same], [true, true, true]);
   });
 
 test('time-window relative to an anchor',
   'start and end in days from the date at anchor; "-5, 20:00" is 20:00 five days before. The news follows the phases.',
   () => {
-    const file = [{ axiom: [{ id: 'open' }, { type: 'time-window' }, { anchor: 'election' }, { start: -10 }, { end: '0, 20:00' },
+    const file = [{ axiom: [{ id: 'open' }, { type: 'time-window' }, { anchor: 'provided.election' }, { start: -10 }, { end: '0, 20:00' },
       { starting_soon: [{ before: 2 }, { text: 'soon' }] }, { started: [{ for: 1 }, { text: 'started' }] },
       { ending_soon: [{ from: '0, 08:00' }, { text: 'closing' }] }, { ended: [{ for: 3 }, { text: 'closed' }] }] }];
     const at = time => { const a = axioms(file, { election: '2026-09-13T00:00', time }); return [a.open, a['open-news']]; };
@@ -310,7 +313,7 @@ test('time-window between dates',
 test('a site can add axiom types',
   'Promising.axioms.type(name, fn) returns { value, news }.',
   () => {
-    Promising.axioms.type('even-day', (axiom, model) => ({ value: new Date(model.time).getDate() % 2 === 0 }));
+    Promising.axioms.type('even-day', (axiom, model) => ({ value: new Date(model.provided.time).getDate() % 2 === 0 }));
     eq(axioms([{ axiom: [{ id: 'even' }, { type: 'even-day' }] }], { time: '2026-09-02T12:00' }).even, true);
   });
 
@@ -323,15 +326,17 @@ test('requires and chosen',
     const D = Promising.dimensions;
     D.read([
       { dimension: [{ id: 'official' }, { group: 'role' }] },
-      { dimension: [{ id: 'secret' }, { requires: 'dimension.official' }] },
+      { dimension: [{ id: 'secret' }, { requires: 'provided.dimension.official' }] },
     ]);
-    const m = { dimension: { official: true, secret: true, 'dev-code': true } };
+    // Asked for by hand in asked.dimension; on and allowed in provided.dimension
+    const m = { asked: { dimension: { official: true, secret: true, 'dev-code': true } }, provided: {} };
     D.evaluate(m);
-    eq([m.dimension.official, m.dimension.secret], [true, true]);
+    D.evaluate(m);
+    eq([m.provided.dimension.official, m.provided.dimension.secret], [true, true]);
     eq(D.chosen(m), ['official', 'secret', 'dev-code']);
-    const n = { dimension: { secret: true } };
+    const n = { asked: { dimension: { secret: true } }, provided: {} };
     D.evaluate(n);
-    eq(n.dimension.secret, false);
+    eq(n.provided.dimension.secret, false);
     ok(D.list().some(d => d.id === 'dev-text'), 'the dev dimensions are always there');
   });
 

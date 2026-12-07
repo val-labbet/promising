@@ -2,7 +2,7 @@
   - text: Lokal efterregistrering för röster som kräver komplettering på kommunal nivå.
 - form:
   - call: folkbokföring
-  - to: efterreg-l
+  - to: site.efterreg-l
   - label:
     - for: efterreg-l-personnummer
     - text: Personnummer
@@ -10,7 +10,7 @@
     - id: efterreg-l-personnummer
     - name: personnummer
     - type: text
-    - value: '{efterreg-l.sent.personnummer}'
+    - value: '{site.efterreg-l.sent.personnummer}'
     - required: null
   - label:
     - for: efterreg-l-kommentar
@@ -21,12 +21,12 @@
   - button:
     - text: Registrera
 - if:
-  - efterreg-l.loading:
+  - site.efterreg-l.loading:
     - p:
       - text: Registrerar…
-  - efterreg-l.error:
+  - site.efterreg-l.error:
     - p:
-      - text: '{efterreg-l.error}'
-  - efterreg-l.result:
+      - text: '{site.efterreg-l.error}'
+  - site.efterreg-l.result:
     - p:
-      - text: Efterregistrering genomförd lokalt för {efterreg-l.result.namn.komplett}.
+      - text: Efterregistrering genomförd lokalt för {site.efterreg-l.result.namn.komplett}.

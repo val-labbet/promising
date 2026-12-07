@@ -1,32 +1,32 @@
 - if:
-  - user.personnummer:
+  - provided.user.personnummer:
     - p:
       - text: 'Du har rösträtt i följande val:'
     - dl:
       - dt:
         - text: Riksdagsval
       - dd:
-        - text: '{user.rösträtt.rd}'
+        - text: '{provided.user.rösträtt.rd}'
       - dt:
         - text: Regionfullmäktige
       - dd:
-        - text: '{user.rösträtt.rf}'
+        - text: '{provided.user.rösträtt.rf}'
       - dt:
         - text: Kommunfullmäktige
       - dd:
-        - text: '{user.rösträtt.kf}'
+        - text: '{provided.user.rösträtt.kf}'
       - dt:
         - text: Folkomröstning
       - dd:
-        - text: '{user.rösträtt.fo}'
+        - text: '{provided.user.rösträtt.fo}'
       - dt:
         - text: Europaparlamentet
       - dd:
-        - text: '{user.rösträtt.eu}'
+        - text: '{provided.user.rösträtt.eu}'
       - dt:
         - text: Sametinget
       - dd:
-        - text: '{user.rösträtt.st}'
+        - text: '{provided.user.rösträtt.st}'
     - block-link:
       - href: page:röstlängd
       - title: Min plats i röstlängden
@@ -47,32 +47,32 @@
     - p:
       - text: Du måste vara inloggad för att se din rösträtt.
 - if:
-  - user.rösträtt.rd:
+  - provided.user.rösträtt.rd:
     - p:
       - text: rd
       - class: val-rd
 - if:
-  - user.rösträtt.rf:
+  - provided.user.rösträtt.rf:
     - p:
       - text: rf
       - class: val-rf
 - if:
-  - user.rösträtt.kf:
+  - provided.user.rösträtt.kf:
     - p:
       - text: kf
       - class: val-kf
 - if:
-  - user.rösträtt.fo:
+  - provided.user.rösträtt.fo:
     - p:
       - text: fo
       - class: val-fo
 - if:
-  - user.rösträtt.eu:
+  - provided.user.rösträtt.eu:
     - p:
       - text: eu
       - class: val-eu
 - if:
-  - user.rösträtt.st:
+  - provided.user.rösträtt.st:
     - p:
       - text: st
       - class: val-st

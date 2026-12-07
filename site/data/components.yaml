@@ -3,14 +3,14 @@
   - header:
     - class: head
     - a:
-      - href: page:{start_page}
+      - href: page:{provided.start_page}
       - class: logo
       - span:
         - class: logo-circle
       - span:
-        - text: '{site_name}'
+        - text: '{config.site_name}'
     - if:
-      - user.personnummer:
+      - provided.user.personnummer:
         - a:
           - href: page:om-mig
           - class: user-link
@@ -19,7 +19,7 @@
             - text: 'Inloggad som:'
           - span:
             - class: user-name
-            - text: '{user.namn.fnamn} {user.namn.enamn}'
+            - text: '{provided.user.namn.fnamn} {provided.user.namn.enamn}'
       - else:
         - a:
           - href: page:login
@@ -29,26 +29,26 @@
       - class: hamburger
       - aria-label: Meny
       - text: ☰
-      - toggle: menu_open
+      - toggle: ui.menu_open
   - if:
-    - menu_open:
+    - ui.menu_open:
       - nav:
         - class: menu-panel
         - button:
           - class: menu-close
           - aria-label: Stäng menyn
           - text: ⨯
-          - toggle: menu_open
+          - toggle: ui.menu_open
         - search: []
         - menu: []
         - if:
-          - axiom.logged-in:
+          - provided.axiom.logged-in:
             - button:
               - class: logout-button
               - text: Logga ut
-              - to: user_id
+              - to: asked.user
               - value: O
-              - toggle: menu_open
+              - toggle: ui.menu_open
   - main:
     - class: page
     - breadcrumb:
@@ -60,13 +60,13 @@
       - class: foot-election
       - span:
         - class: foot-date
-        - text: '{datum-text}'
+        - text: '{provided.datum-text}'
       - if:
-        - val-dagar-text:
+        - provided.val-dagar-text:
           - span:
             - class: foot-countdown
             - span:
-              - text: '{val-dagar-text} '
+              - text: '{provided.val-dagar-text} '
             - a:
               - href: page:rösträtt
               - class: foot-link
@@ -75,7 +75,7 @@
       - class: panel-button
       - aria-label: Utvecklarpanelen
       - text: ⚙
-      - toggle: panel_open
+      - toggle: ui.panel_open
 - component:
   - id: block-link
   - vars-defaults:
@@ -137,32 +137,32 @@
   - div:
     - class: val-chips
     - if:
-      - user.rösträtt.rd:
+      - provided.user.rösträtt.rd:
         - span:
           - class: val-chip val-rd
           - text: Riksdag
     - if:
-      - user.rösträtt.rf:
+      - provided.user.rösträtt.rf:
         - span:
           - class: val-chip val-rf
           - text: Region
     - if:
-      - user.rösträtt.kf:
+      - provided.user.rösträtt.kf:
         - span:
           - class: val-chip val-kf
           - text: Kommun
     - if:
-      - user.rösträtt.fo:
+      - provided.user.rösträtt.fo:
         - span:
           - class: val-chip val-fo
           - text: Folkomröstning
     - if:
-      - user.rösträtt.eu:
+      - provided.user.rösträtt.eu:
         - span:
           - class: val-chip val-eu
           - text: EU
     - if:
-      - user.rösträtt.st:
+      - provided.user.rösträtt.st:
         - span:
           - class: val-chip val-st
           - text: Sameting
@@ -263,16 +263,16 @@
 - component:
   - id: breadcrumb
   - if:
-    - parent_page:
+    - provided.parent_page:
       - nav:
         - class: breadcrumb
-        - aria-label: '{vars.text || parent_page.title}'
+        - aria-label: '{vars.text || provided.parent_page.title}'
         - a:
-          - href: page:{parent_page.href}
+          - href: page:{provided.parent_page.href}
           - svg:
             - class: breadcrumb-arrow
             - viewBox: '0 0 256 256'
             - aria-hidden: 'true'
             - path:
               - d: M228,192a4,4,0,0,1-4,4H80a4,4,0,0,1-4-4V57.66L34.83,98.83a4,4,0,0,1-5.66-5.66l48-48a4,4,0,0,1,5.66,0l48,48a4,4,0,0,1-5.66,5.66L84,57.66V188H224A4,4,0,0,1,228,192Z
-          - text: '{vars.text || parent_page.title}'
+          - text: '{vars.text || provided.parent_page.title}'

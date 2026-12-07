@@ -9,7 +9,7 @@ be built on search-field).
     - in: structure:väljare    väljare and the pages below it
     - in: page:faq             the parts of a page; with nothing typed, the whole page
     - in: vallokaler.json      the items of a json list in data/
-    - in: persons              the items of a list in the model, e.g. shared.incidenter
+    - in: provided.persons     the items of a list in the model, e.g. provided.shared.incidenter
     - fields:                  json and model: the fields to search and show
       - LOKAL
       - namn.komplett          a path into the item
@@ -120,7 +120,7 @@ Promising.builtins ||= {};
   // The top level nodes of a page that contain the term (a search in it is never a hit)
   function parts (term, where)
   {
-    const page = where.split(':')[1] || P.model.page;
+    const page = where.split(':')[1] || P.model.asked.page;
     return (P.local(page)?.content ?? P.page(page) ?? [])
       .filter(n => !['search', 'search-field'].includes(P.render.entry(n)[0]))
       .filter(n => !term || matches(text(n), term));
@@ -201,7 +201,7 @@ Promising.builtins ||= {};
   function show (hit, where, fields, model)
   {
     if (onPage(where)) {
-      const page = where.split(':')[1] || model.page;
+      const page = where.split(':')[1] || model.asked.page;
       return H.el('li', P.render.scope(P.local(page)?.components, () => P.render.nodes([hit], model)));
     }
     if (!where.startsWith('structure')) {

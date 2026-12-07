@@ -1,7 +1,7 @@
 - p:
   - text: Information om din kandidatur i valet.
 - if:
-  - user.parti.kand:
+  - provided.user.parti.kand:
     - p:
       - text: Jag är kandidat
   - else:

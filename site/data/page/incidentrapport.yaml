@@ -2,7 +2,7 @@
   - text: Rapportera en incident som inträffat i eller i anslutning till vallokalen.
 - form:
   - class: form
-  - to: incident
+  - to: site.incident
   - store: incidenter
   - label:
     - for: incident-typ
@@ -30,23 +30,23 @@
     - type: submit
     - text: Skicka rapport
 - if:
-  - incident:
+  - site.incident:
     - div:
       - class: form-sent
       - p:
         - strong:
           - text: 'Incidentrapport skickad:'
-        - text: ' {incident.typ}, {incident.tid}'
+        - text: ' {site.incident.typ}, {site.incident.tid}'
       - p:
-        - text: '{incident.beskrivning}'
+        - text: '{site.incident.beskrivning}'
 - h2:
   - text: Rapporterade incidenter
 - if:
-  - shared.incidenter:
+  - provided.shared.incidenter:
     - ul:
       - class: incident-list
       - per:
-        - shared.incidenter[i]:
+        - provided.shared.incidenter[i]:
           - li:
             - strong:
               - text: '{i.typ}'

@@ -4,7 +4,7 @@ Render: yaml nodes → dom, built with hetmule. Never html strings.
 
   - p:                        <p class="intro">Hej Tvåan</p>
     - class: intro
-    - text: Hej {user.namn.fnamn}
+    - text: Hej {provided.user.namn.fnamn}
 
 A node is a one-key entry. The key is, in this order:
   if          the first true branch, or else
@@ -114,7 +114,7 @@ Promising.render = (() => {
   // - _p: is left out, but shown greyed with the variables dimension on, so it can be found
   function switchedOff (key, value, model)
   {
-    if (!model.dimension?.['dev-variables']) return null;
+    if (!model.provided?.dimension?.['dev-variables']) return null;
     const result = node({ [key.slice(1)]: value }, model);
     const el = result instanceof Element ? result : H.el('span', [result].flat(Infinity).filter(c => c instanceof Node));
     el.classList.add('promising-off');
@@ -125,7 +125,7 @@ Promising.render = (() => {
   // ── if ──────────────────────────────────────────────────────────────────────
 
   // - if:
-  //   - user.rösträtt.rd: [ …nodes ]
+  //   - provided.user.rösträtt.rd: [ …nodes ]
   //   - '!user': [ …nodes ]
   //   - else: [ …nodes ]
   function branch (branches, model)
@@ -175,7 +175,7 @@ Promising.render = (() => {
     if (reading) {
       const path = among ? among[1] : m ? m[1] : c;
       reading.add(path);
-      // dimension in (V, P): dimension.V and dimension.P are asked about
+      // provided.dimension in (V, P): provided.dimension.V and .P are asked about
       if (among) for (const item of among[2].split(',')) reading.add(path + '.' + item.trim());
     }
     const value = among ? within(H.get(model, among[1]), among[2].split(',').map(t => literal(t, model)))
@@ -193,7 +193,7 @@ Promising.render = (() => {
     return Object.hasOwn(words, t) ? words[t] : t;
   }
 
-  // dimension in (V, P, L)       one of dimension.V, .P and .L is true
+  // provided.dimension in (V, P, L)   one of provided.dimension.V, .P and .L is true
   // user.kommun in (Lund, Malmö) the value is one of them
   // user.roller in (rm, vd)      the list holds one of them
   function within (value, items)
@@ -397,7 +397,7 @@ Promising.render = (() => {
     const parts = [];
     let last = 0;
     // With the variables dimension on, every {path} is wrapped so it can be shown
-    const show = model.dimension?.['dev-variables'];
+    const show = model.provided?.dimension?.['dev-variables'];
     for (const match of value.matchAll(EXPRESSION)) {
       parts.push(value.slice(last, match.index));
       const v = lookup(match[1], model);
@@ -438,9 +438,9 @@ Promising.render = (() => {
   }
 
   // - button:
-  //   - to: user_id      set a value (true if no value is given)
+  //   - to: asked.user   set a value (true if no value is given)
   //   - value: '2'
-  //   - toggle: menu_open   flip a value
+  //   - toggle: ui.menu_open   flip a value
   //   - go: start         then go to a page
   function act (el, action)
   {

@@ -72,11 +72,11 @@ The key goes in the header `X-Promising-Key`. The answers: 403 wrong key, 404 no
 
 ## Saving
 
-With a key, `dev-files` has a Save button for each changed file, and `dev-code` one for the file in the editor.
+With a key, `dev-code` has a Save button for each changed file, and `dev-code` one for the file in the editor.
 
 ## Working together
 
-Every five seconds (`every` in `Promising.start`) the browser asks for the hashes. A file someone else has saved is loaded again and the page follows. If you have changed the same file, it is not touched: it is listed as a conflict in `dev-files`. Download yours, undo, and make the change again.
+Every five seconds (`every` in `Promising.start`) the browser asks for the hashes. A file someone else has saved is loaded again and the page follows. If you have changed the same file, it is not touched: it is listed as a conflict under `dev-code`. Download yours, undo, and make the change again.
 
 ## Shared files
 
@@ -85,8 +85,9 @@ A shared file is a list of entries that anyone can add to, from a form. Name it 
 ```yaml
 # model.yaml
 - model:
-  - shared_files:
-    - incidenter
+  - config:
+    - shared_files:
+      - incidenter
 ```
 
 ```yaml

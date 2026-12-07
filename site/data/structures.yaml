@@ -23,6 +23,15 @@
         - structure:
           - href: rösta-i-vallokal
           - title: Rösta i vallokal
+          - structure:
+            - href: vallokaler
+            - title: Vallokaler
+            - asked:
+              - valdistrikt
+              - öppen
+            - structure:
+              - href: vallokal-uppgifter
+              - title: Vallokal
         - structure:
           - href: rösta-från-utlandet
           - title: Rösta från utlandet
@@ -133,6 +142,9 @@
       - href: röstningslokaler-översikt
       - title: Röstningslokaler
       - icon: 🗳️
+      - asked:
+        - lokal
+        - öppen
       - structure:
         - href: röstningslokal
         - title: Röstningslokal
@@ -140,6 +152,9 @@
       - href: vallokaler
       - title: Vallokaler
       - icon: 🏫
+      - asked:
+        - valdistrikt
+        - öppen
       - structure:
         - href: vallokal-uppgifter
         - title: Vallokal
@@ -147,6 +162,9 @@
       - href: utlandsmyndigheter
       - title: Utlandsmyndigheter
       - icon: 🌍
+      - asked:
+        - myndighet
+        - öppen
       - structure:
         - href: utlandsmyndighet
         - title: Utlandsmyndighet

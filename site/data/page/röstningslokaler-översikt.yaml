@@ -5,13 +5,13 @@
   - by: LÄN, KOMMUN
   - name: LOKAL
   - key: LÄNSKOD, KOMMUNKOD, LOKAL, GATUADRESS
-  - open: röstningslokaler.öppen
+  - open: asked.öppen
   - total: Totalt
   - item-page: röstningslokal
   - item-param: lokal
 - button:
   - text: + Ny röstningslokal
-  - to: lokal
+  - to: asked.lokal
   - value: null
   - go: röstningslokal
 - h2:

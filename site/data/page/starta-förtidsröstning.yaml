@@ -1,29 +1,29 @@
 - axiom:
   - id: hittad
   - any:
-    - fr.result
-    - fr.bud-med-tjnr
+    - site.fr.result
+    - site.fr.bud-med-tjnr
 - axiom:
   - id: identifierad
   - any:
-    - fr.uppgifter
-    - fr.intyg
+    - site.fr.uppgifter
+    - site.fr.intyg
 - axiom:
   - id: steg-bild
   - all:
-    - axiom.hittad
-    - '!fr.bild-ok'
-    - '!axiom.identifierad'
+    - provided.axiom.hittad
+    - '!site.fr.bild-ok'
+    - '!provided.axiom.identifierad'
 - axiom:
   - id: steg-uppgifter
   - all:
-    - fr.bild-ok
-    - '!axiom.identifierad'
+    - site.fr.bild-ok
+    - '!provided.axiom.identifierad'
 - axiom:
   - id: steg-bud
   - all:
-    - fr.error
-    - '!fr.bud-med-tjnr'
+    - site.fr.error
+    - '!site.fr.bud-med-tjnr'
 - component:
   - id: fr-kort
   - div:
@@ -37,18 +37,18 @@
   - id: fr-uppgifter
   - p:
     - class: fr-number
-    - text: '{fr.sent.personnummer}'
+    - text: '{site.fr.sent.personnummer}'
   - if:
-    - fr.bud-med-tjnr:
+    - site.fr.bud-med-tjnr:
       - p:
         - text: Bud med tjänstgöringsnummer
     - else:
       - p:
         - class: fr-name
-        - text: '{fr.result.namn.enamn}'
+        - text: '{site.fr.result.namn.enamn}'
       - p:
         - class: fr-name
-        - text: '{fr.result.namn.fnamn}'
+        - text: '{site.fr.result.namn.fnamn}'
 - component:
   - id: fr-val
   - a:
@@ -64,30 +64,30 @@
   - div:
     - class: fr-tools
     - if:
-      - fullscreen:
+      - ui.fullscreen:
         - button:
           - text: Lämna helskärm
-          - to: fullscreen
+          - to: ui.fullscreen
           - value: false
       - else:
         - button:
           - text: ⛶ Helskärm
-          - to: fullscreen
+          - to: ui.fullscreen
           - value: '.fr'
     - if:
-      - fr:
+      - site.fr:
         - button:
           - text: Avbryt ✕
-          - to: fr
+          - to: site.fr
           - value: null
 - div:
   - class: fr
   - if:
-    - axiom.identifierad:
+    - provided.axiom.identifierad:
       - div:
         - class: fr-top
         - if:
-          - fr.bud-med-tjnr:
+          - site.fr.bud-med-tjnr:
             - p:
               - class: fr-task
               - text: Vad vill budet göra?
@@ -107,10 +107,10 @@
               - class: fr-card-text
           - fr-uppgifter: []
           - if:
-            - fr.intyg:
+            - site.fr.intyg:
               - p:
                 - class: fr-check
-                - text: ✓ Röstmottagare {fr.intyg.intygare} går i god för identiteten
+                - text: ✓ Röstmottagare {site.fr.intyg.intygare} går i god för identiteten
             - else:
               - p:
                 - class: fr-check
@@ -122,9 +122,9 @@
           - class: fr-col fr-choices
           - p:
             - class: fr-task
-            - text: '2. Vad vill {fr.result.namn.fnamn || personen framför dig} göra?'
+            - text: '2. Vad vill {site.fr.result.namn.fnamn || personen framför dig} göra?'
           - if:
-            - '!fr.bud-med-tjnr':
+            - '!site.fr.bud-med-tjnr':
               - fr-val:
                 - icon: 🗳️
                 - text: Lämna sin röst
@@ -134,7 +134,7 @@
             - text: Lämna budröst
             - href: page:ta-emot-förtidsröst
           - if:
-            - '!fr.bud-med-tjnr':
+            - '!site.fr.bud-med-tjnr':
               - fr-val:
                 - icon: 🪪
                 - text: Intyga identitet för en annan person
@@ -153,7 +153,7 @@
           - div:
             - class: fr-photo
             - if:
-              - fr.bild-ok:
+              - site.fr.bild-ok:
                 - span:
                   - class: fr-photo-ok
                   - text: 👤
@@ -162,46 +162,46 @@
                   - text: '?'
           - form:
             - call: folkbokföring
-            - to: fr
+            - to: site.fr
             - class: fr-search
             - input:
               - name: personnummer
               - type: text
               - aria-label: Personnummer
               - placeholder: Personnummer
-              - value: '{fr.sent.personnummer}'
+              - value: '{site.fr.sent.personnummer}'
               - autocomplete: 'off'
               - required: null
               - autofocus: null
             - button:
               - text: Sök
         - if:
-          - fr.loading:
+          - site.fr.loading:
             - div:
               - class: fr-col fr-register
               - p:
                 - class: fr-wait
                 - text: Söker i folkbokföringen…
-          - axiom.hittad:
+          - provided.axiom.hittad:
             - div:
               - class: fr-col fr-register
               - fr-kort: []
               - fr-uppgifter: []
-          - fr.error:
+          - site.fr.error:
             - div:
               - class: fr-col fr-register
               - p:
                 - class: fr-number
-                - text: '{fr.sent.personnummer} är inte ett personnummer'
+                - text: '{site.fr.sent.personnummer} är inte ett personnummer'
               - button:
                 - class: fr-again
                 - text: '< Försök igen'
-                - to: fr
+                - to: site.fr
                 - value: null
         - div:
           - class: fr-col fr-questions
           - if:
-            - axiom.steg-bild:
+            - provided.axiom.steg-bild:
               - p:
                 - class: fr-question
                 - text: Stämmer bilden?
@@ -210,13 +210,13 @@
                 - text: Jämför personen framför dig med bilden på id-handlingen.
               - button:
                 - text: Ja
-                - to: fr.bild-ok
+                - to: site.fr.bild-ok
                 - value: true
               - if:
-                - '!fr.bud-med-tjnr':
+                - '!site.fr.bud-med-tjnr':
                   - form:
                     - class: fr-vouch
-                    - to: fr.intyg
+                    - to: site.fr.intyg
                     - p:
                       - text: Det finns ingen id-handling, men en röstmottagare går i god för identiteten.
                     - input:
@@ -227,7 +227,7 @@
                       - required: null
                     - button:
                       - text: OK
-            - axiom.steg-uppgifter:
+            - provided.axiom.steg-uppgifter:
               - p:
                 - class: fr-question
                 - text: Stämmer uppgifterna?
@@ -236,12 +236,12 @@
                 - text: Bekräfta att uppgifterna på skärmen stämmer överens med de uppgifter som finns på id-handlingen.
               - button:
                 - text: Ja
-                - to: fr.uppgifter
+                - to: site.fr.uppgifter
                 - value: true
-            - axiom.steg-bud:
+            - provided.axiom.steg-bud:
               - p:
-                - text: Gå vidare med {fr.sent.personnummer} som ett tjänstgöringsnummer på ett bud.
+                - text: Gå vidare med {site.fr.sent.personnummer} som ett tjänstgöringsnummer på ett bud.
               - button:
                 - text: OK
-                - to: fr.bud-med-tjnr
+                - to: site.fr.bud-med-tjnr
                 - value: true

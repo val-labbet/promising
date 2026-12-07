@@ -2,15 +2,15 @@
   - span:
     - text: Hej
   - if:
-    - axiom.logged-in:
+    - provided.axiom.logged-in:
       - span:
-        - text: ' {user.namn.fnamn}'
+        - text: ' {provided.user.namn.fnamn}'
   - span:
     - text: '!'
 - p:
   - text: Välkommen till Promising. Det här är starten på allt.
 - if:
-  - dimension in (V):
+  - provided.dimension in (V):
     - p:
       - text: Jag är väljare!
     - p:
@@ -19,7 +19,7 @@
       - li:
         - text: A
 - if:
-  - dimension in (P):
+  - provided.dimension in (P):
     - p:
       - text: Jag är parti!
     - p:
@@ -28,7 +28,7 @@
       - li:
         - text: A
 - if:
-  - dimension in (F):
+  - provided.dimension in (F):
     - p:
       - text: Jag är valfunktionär!
     - p:
@@ -37,7 +37,7 @@
       - li:
         - text: A
 - if:
-  - dimension in (L):
+  - provided.dimension in (L):
     - p:
       - text: Jag är lokal valadministratör!
     - p:
@@ -46,7 +46,7 @@
       - li:
         - text: A
 - if:
-  - dimension in (R):
+  - provided.dimension in (R):
     - p:
       - text: Jag är regional valadministratör!
     - p:
@@ -55,7 +55,7 @@
       - li:
         - text: A
 - if:
-  - dimension in (C):
+  - provided.dimension in (C):
     - p:
       - text: Jag är central valadministratör!
     - p:

@@ -1,7 +1,7 @@
 - p:
   - text: Du måste vara utomlands för att få brevrösta.
 - if:
-  - axiom.best-brevröst-aktivt:
+  - provided.axiom.best-brevröst-aktivt:
     - p:
       - text: Du kan beställa brevröstningsmaterial
 - block-link:

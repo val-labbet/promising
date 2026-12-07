@@ -1,7 +1,7 @@
 - find:
   - in: vallokaler.json
   - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
-  - value: '{valdistrikt}'
+  - value: '{asked.valdistrikt}'
   - as: vallokal
   - h1:
     - text: '{vallokal.LOKAL || Ny vallokal}'
@@ -11,7 +11,7 @@
       - text: '< Alla vallokaler'
   - form:
     - class: lokal-form
-    - to: vallokal
+    - to: site.vallokal
     - label:
       - for: LOKAL
       - text: Vallokal

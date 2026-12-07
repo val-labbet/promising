@@ -1,14 +1,14 @@
 - label:
   - text: Ditt meddelande
 - textarea:
-  - to: kontakt.meddelande
+  - to: site.kontakt.meddelande
 - button:
   - text: Skicka
-  - to: kontakt.skickad
+  - to: site.kontakt.skickad
   - value: ja
 - span:
   - if:
-    - kontakt.skickad:
+    - site.kontakt.skickad:
       - p:
         - text: Tack! Meddelandet är sparat.
     - else:

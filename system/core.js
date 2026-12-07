@@ -24,14 +24,19 @@ Core: loads a site, keeps the model and draws it.
   Promising.changed()               the files that differ from what was loaded
   Promising.read                    the model paths the conditions read in the last draw
 
-The model is a plain object. These keys belong to the system:
+The model is a plain object in five parts (docs/site.md):
 
-  page, previous_page, return_page, user_id, user, persons, structure, start_page,
-  time, menu_open, panel_open, fullscreen, menu_hidden, login_page, site_name, axiom, dimension,
-  in_address, parent_page, slow,
-  shared_files, shared, backend
-
-Everything else is up to the site. See docs/site.md.
+  asked      what the user asked for: exactly what the address holds
+               page, user, structure, time (null: now), dimension (switched on by hand),
+               and the parameters a part of the structure declares (asked: [ - valdistrikt ])
+  config     model.yaml, fixed while the site runs
+               site_name, login_page, time_min, time_max, panel, shared_files …
+  provided   worked out by the system before every draw; never set by hand
+               user, persons, time, axiom, dimension, start_page, parent_page,
+               return_page, previous_page, shared, backend, and what site.js derives
+  ui         how the screen is now, never shared
+               menu_open, panel_open, fullscreen, menu_hidden, slow, group
+  site       everything else: what forms send, and so on
 
 */
 
@@ -47,7 +52,11 @@ window.Promising ||= {};
   const drawers = [];
   const loaded = {};
   let root = null;
-  let timeChanged = false;
+  // The parts of the model, and the parameters in asked that every page keeps
+  const PARTS = ['asked', 'config', 'provided', 'ui', 'site'];
+  const GLOBAL = ['page', 'user', 'structure', 'time', 'dimension'];
+  // What the address one arrived at gave, for the page it goes to
+  let given = H.params();
 
   P.model = {};
   P.files = {};
@@ -65,7 +74,7 @@ window.Promising ||= {};
     try {
       P.files[path] = await H.request(P.data + path, { bust: true });
       // At the start the first page waits once for everything (prepare)
-      if (P.model?.page) await P.lag('fresh');
+      if (P.model?.asked?.page) await P.lag('fresh');
     } catch (error) {
       console.warn('[promising] could not load', path, error.message);
       P.files[path] = null;
@@ -95,7 +104,7 @@ window.Promising ||= {};
 
   P.replace = (path, data) => {
     P.files[path] = data;
-    if (path === 'model.yaml') Object.assign(P.model, modelFile());
+    if (path === 'model.yaml') fromFile();
     if (META.includes(path.replace(/\.yaml$/, ''))) apply();
     P.draw();
   };
@@ -103,12 +112,25 @@ window.Promising ||= {};
   // Load files again as they are on the server, forgetting changes made here
   P.revert = async paths => {
     await Promise.all(paths.map(P.load));
-    if (paths.includes('model.yaml')) Object.assign(P.model, modelFile());
+    if (paths.includes('model.yaml')) fromFile();
     apply();
     P.draw();
   };
 
   const modelFile = () => P.records.all(P.files['model.yaml'], 'model')[0] || {};
+
+  // What asked is before the address says anything: model.yaml's asked
+  const startAsked = () => ({ page: null, user: null, structure: 'default', time: null, dimension: {},
+    ...JSON.parse(JSON.stringify(modelFile().asked || {})) });
+
+  // config, ui and site from model.yaml again, e.g. after it was edited
+  function fromFile ()
+  {
+    const file = modelFile();
+    P.model.config = { login_page: 'login', site_name: 'promising', ...file.config };
+    P.model.ui = { ...P.model.ui, ...file.ui };
+    P.model.site = { ...P.model.site, ...file.site };
+  }
 
   // Make the meta files into the objects the system works with
   function apply ()
@@ -124,8 +146,6 @@ window.Promising ||= {};
     }
     P.axioms.read(file('axioms'));
     P.dimensions.read(file('dimensions'));
-    P.model.persons = P.persons;
-    P.model.time ||= new Date().toISOString();
   }
 
   P.start = async ({ data = 'data/', root: target = '#app', backend = null, every = 5000 } = {}) => {
@@ -136,44 +156,37 @@ window.Promising ||= {};
     document.addEventListener('click', clicked, true);
 
     await Promise.all(META.map(name => P.load(name + '.yaml')));
-    P.model = {
-      page: null,
-      user_id: null,
-      structure: 'default',
-      time: null,
-      menu_open: false,
-      panel_open: false,
-      login_page: 'login',
-      site_name: 'promising',
-      ...modelFile(),
-    };
+    P.model = { asked: startAsked(), config: {}, provided: {}, ui: { menu_open: false, panel_open: false }, site: {} };
+    fromFile();
     apply();
     readAddress();
 
     // Files with entries everyone adds to, e.g. from forms with store:
-    await Promise.all((P.model.shared_files || []).map(name => P.load(name + '.yaml')));
-    P.model.time ||= new Date().toISOString();
+    await Promise.all((P.model.config.shared_files || []).map(name => P.load(name + '.yaml')));
 
     // Load every page in the structure now, so search has something to search
-    await Promise.all(P.pages_in(P.structure()).concat(P.model.login_page).map(loadPage));
+    await Promise.all(P.pages_in(P.structure()).concat(P.model.config.login_page).map(loadPage));
 
     P.router = H.router({
       param: 'page',
       start: P.structure()[0]?.href || 'start',
-      params: () => address(),
-      // A link or the back button: what its address says, and the kept paths it leaves out are emptied
+      params: page => address(page),
+      // A link or the back button: asked is what its address says, and nothing else
       arrive: values => {
-        const { page, ...rest } = values;
-        for (const path of kept()) if (!(path in rest)) H.set(P.model, path, null);
-        readAddress(rest);
+        given = values;
+        P.model.asked = { ...startAsked(), page: P.model.asked.page };
+        readAddress(values);
         derive();
       },
       render: async page => {
         await prepare(page);
         await endProgress();
-        if (page !== P.model.page) P.model.previous_page = P.model.page;
-        P.model.page = page;
-        P.model.menu_open = false;
+        const a = P.model.asked;
+        if (page !== a.page) P.model.provided.previous_page = a.page;
+        prune(a, a.page, page, given);
+        given = {};
+        a.page = page;
+        P.model.ui.menu_open = false;
         P.draw();
         document.querySelector(root).querySelector('[autofocus]')?.focus({ preventScroll: true });
       },
@@ -182,32 +195,61 @@ window.Promising ||= {};
     if (backend && P.backend) P.backend.connect(backend, { every });
   };
 
-  // Model paths model.yaml wants in the address, e.g. in_address: [ - lokal ], so a link can point to them
-  const kept = () => [].concat(P.model.in_address ?? []).map(String);
+  // The parameters of asked a page keeps besides the global ones: those declared with asked: on
+  // the page or a page above it in the structure, e.g. - asked: [ - valdistrikt, - öppen ].
+  // Each belongs to the page that declares it: { valdistrikt: 'vallokaler', öppen: 'vallokaler' }
+  P.asked_on = page => {
+    const owners = {};
+    for (const s of P.locate(page) || []) for (const name of [].concat(s.asked ?? [])) owners[String(name)] = s.href;
+    return owners;
+  };
 
-  // What the address keeps besides the page
-  const address = () => ({
-    ...Object.fromEntries(kept().map(path => [path, H.get(P.model, path)])),
-    user: P.model.user_id,
-    structure: P.model.structure !== 'default' && P.model.structure,
-    time: timeChanged && P.model.time,
-    // dim=none: none at all, also when model.yaml switches some on
-    dim: P.dimensions.chosen().join(',') || (Object.values(modelFile().dimension || {}).some(Boolean) ? 'none' : null),
-  });
+  // The parameters that go along from one page to another: declared by the same page for both
+  // (Before the first page, all that the page declares.)
+  const shared = (from, to) => {
+    const a = from ? P.asked_on(from) : null, b = P.asked_on(to);
+    return Object.keys(b).filter(k => !GLOBAL.includes(k) && (!a || a[k] === b[k]));
+  };
 
-  // ?user=2&structure=snål&time=2026-09-01&dim=dev-code,dev-time and any other model path, e.g. ?anmälan.namn=Bo
+  // Going to a page: the parameters it does not share with the page one came from are gone,
+  // except those the address gave (a link, the back button), when the page declares them
+  function prune (asked, from, to, given = {})
+  {
+    const keep = new Set([...GLOBAL, ...shared(from, to), ...Object.keys(P.asked_on(to)).filter(k => k in given)]);
+    for (const key of Object.keys(asked)) if (!keep.has(key)) delete asked[key];
+  }
+
+  // An object as dotted keys: { öppen: { LÄN: 'Skåne län' } } → { 'öppen.LÄN': 'Skåne län' }
+  const flat = (obj, prefix = '') => Object.entries(obj ?? {}).flatMap(([k, v]) => v !== null && typeof v === 'object' && !Array.isArray(v)
+    ? flat(v, prefix + k + '.') : [[prefix + k, v]]);
+
+  // The address of a page: the global parameters, and those of asked that go along to it
+  function address (page = P.model.asked.page)
+  {
+    const a = P.model.asked;
+    const chosen = P.dimensions.chosen();
+    return {
+      ...Object.fromEntries(flat(Object.fromEntries(shared(a.page, page).map(k => [k, a[k]])))),
+      user: a.user,
+      structure: a.structure !== 'default' && a.structure,
+      time: a.time,
+      // dim=none: none at all, also when model.yaml switches some on
+      dim: chosen.join(',') || (Object.values(startAsked().dimension).some(Boolean) ? 'none' : null),
+    };
+  }
+
+  // ?user=2&structure=snål&time=2026-09-01&dim=dev-code,dev-slow&valdistrikt=01/80/0101
   function readAddress (params = H.params())
   {
+    const a = P.model.asked;
     for (const [key, value] of Object.entries(params)) {
       if (key === 'page' || key === 'key') continue;
-      if (key === 'user') P.model.user_id = value;
       // The dimensions in the address replace those model.yaml starts with
-      else if (key === 'dim') {
-        P.model.dimension = {};
-        for (const id of String(value).split(',')) if (id && id !== 'none') H.set(P.model, `dimension.${id}`, true);
+      if (key === 'dim') {
+        a.dimension = {};
+        for (const id of String(value).split(',')) if (id && id !== 'none') a.dimension[id] = true;
       }
-      else if (key === 'time') { P.model.time = value; timeChanged = true; }
-      else H.set(P.model, key, value);
+      else H.set(a, key, value);
     }
   }
 
@@ -216,8 +258,8 @@ window.Promising ||= {};
 
   // Axioms and dimensions follow every change, also the silent ones from fields
   P.set = (path, value, { render = true } = {}) => {
+    if (!PARTS.includes(String(path).split('.')[0])) console.warn(`[promising] ${path} is in none of the model's parts: ${PARTS.join(', ')}`);
     H.set(P.model, path, value);
-    if (path === 'time') timeChanged = true;
     console.log('[promising]', path, '=', value);
     derive();
     if (render) {
@@ -237,17 +279,20 @@ window.Promising ||= {};
 
   P.go = page => P.router.go(page);
 
+  // Whether the time has been moved from now, by hand or in the address
+  P.time_moved = () => !!P.model.asked.time;
+
   // Where the site is now, with the time also when it has not been moved, so a saved link keeps it
-  P.state = () => Object.fromEntries(Object.entries({ page: P.model.page, ...address(), time: P.model.time })
+  P.state = () => Object.fromEntries(Object.entries({ page: P.model.asked.page, ...address(), time: P.model.provided.time })
     .filter(([, v]) => v !== null && v !== undefined && v !== false && v !== ''));
 
-  // Go to a state: the dimensions switched on by hand are those it names, and nothing else
+  // Go to a state: asked is what it names, and nothing else
   P.visit = ({ page, ...state }) => {
-    for (const id of P.dimensions.chosen()) P.model.dimension[id] = false;
     if (Array.isArray(state.dim)) state.dim = state.dim.join(',');
+    P.model.asked = { ...startAsked(), page: P.model.asked.page };
     readAddress(state);
     derive();
-    return P.go(page || P.model.page);
+    return P.go(page || P.model.asked.page);
   };
 
   // What a form sends: written to the model at to, stored through the backend at store
@@ -269,7 +314,7 @@ window.Promising ||= {};
 
   // ── Structure ───────────────────────────────────────────────────────────────
 
-  P.structure = (name = P.model.structure) => P.structures[name] || P.structures.default || [];
+  P.structure = (name = P.model.asked?.structure) => P.structures[name] || P.structures.default || [];
 
   P.pages_in = items => items.flatMap(s => [s.href, ...P.pages_in(s.structure || [])]);
 
@@ -286,7 +331,7 @@ window.Promising ||= {};
 
   // The path to href in the active structure, or else default, or else any structure
   P.locate = href => {
-    for (const name of [P.model.structure, 'default', ...Object.keys(P.structures)]) {
+    for (const name of [P.model.asked?.structure, 'default', ...Object.keys(P.structures)]) {
       const path = P.structures[name] && P.path(href, P.structures[name]);
       if (path) return path;
     }
@@ -311,27 +356,31 @@ window.Promising ||= {};
 
   function derive (m = P.model)
   {
-    m.user = P.persons.find(p => String(p.id) === String(m.user_id)) || null;
-    m.start_page = P.structure()[0]?.href ?? null;
+    const a = m.asked;
+    const p = m.provided ||= {};
+    p.time = a.time || new Date().toISOString();
+    p.persons = P.persons;
+    p.user = P.persons.find(person => String(person.id) === String(a.user)) || null;
+    p.start_page = P.structure(a.structure)[0]?.href ?? null;
     // The page above this one, e.g. for an "up" link: { href, title }, or null at the top
-    const above = (P.locate(m.page) || []).at(-2);
-    m.parent_page = above ? { href: above.href, title: above.title ?? above.href } : null;
+    const above = (P.locate(a.page) || []).at(-2);
+    p.parent_page = above ? { href: above.href, title: above.title ?? above.href } : null;
     // Where the login page should go afterwards: the page that asked for it, the page it was opened from, or the start page
-    m.return_page = [m.page, m.previous_page].find(p => p && p !== m.login_page) ?? m.start_page;
+    p.return_page = [a.page, p.previous_page].find(page => page && page !== m.config.login_page) ?? p.start_page;
     // shared.<name>: the entries in a shared file, as objects
-    m.shared = Object.fromEntries((m.shared_files || []).map(name => [name, P.records.all(P.files[name + '.yaml'], 'entry')]));
+    p.shared = Object.fromEntries((m.config.shared_files || []).map(name => [name, P.records.all(P.files[name + '.yaml'], 'entry')]));
     for (const fn of derivers) fn(m);
     // Dimensions twice: axioms may read dimensions, and a dimension's requires may read axioms
     P.dimensions.evaluate(m);
     P.axioms.evaluate(m);
     // The page's own axioms, after the others, so they can use them (and win over one with their id)
-    if (m.page) P.axioms.add(P.local(P.visible(m.page, m))?.axioms ?? [], m);
+    if (a.page) P.axioms.add(P.local(P.visible(a.page, m))?.axioms ?? [], m);
     P.dimensions.evaluate(m);
   }
 
-  // The model as it would be with some values changed, e.g. another user, with everything derived again
-  P.derived = changes => {
-    const m = { ...P.model, ...changes, dimension: { ...P.model.dimension } };
+  // The model as it would be if something else were asked, e.g. another user, with everything derived again
+  P.derived = asked => {
+    const m = { ...P.model, asked: { ...P.model.asked, ...asked }, provided: { ...P.model.provided } };
     derive(m);
     return m;
   };
@@ -339,8 +388,9 @@ window.Promising ||= {};
   // A page whose requires (in the structure, inherited) does not hold shows the login page instead
   P.visible = (page, m = P.model) => {
     const requires = P.inherit(page, 'requires');
-    if (requires === null || page === m.login_page || [].concat(requires).every(c => P.render.test(String(c), m))) return page;
-    return P.page(m.login_page) ? m.login_page : page;
+    const login = m.config?.login_page;
+    if (requires === null || page === login || [].concat(requires).every(c => P.render.test(String(c), m))) return page;
+    return P.page(login) ? login : page;
   };
 
   // A page can define components and axioms for itself, written as in components.yaml and
@@ -370,13 +420,13 @@ window.Promising ||= {};
   // ── On its way ──────────────────────────────────────────────────────────────
 
   // dev-slow: a slow connection, to see what it is like. What waits how much more, in ms:
-  //   slow.fresh      what is not cached: a file the first time, the first page
-  //   slow.cached     a page change where everything is already here
-  //   slow.services   a service call (never cached)
+  //   ui.slow.fresh      what is not cached: a file the first time, the first page
+  //   ui.slow.cached     a page change where everything is already here
+  //   ui.slow.services   a service call (never cached)
   P.SLOW = { fresh: 1500, cached: 0, services: 1000 };
   P.slow = kind => {
-    if (!P.model?.dimension?.['dev-slow']) return 0;
-    const set = P.model.slow;
+    if (!P.model?.provided?.dimension?.['dev-slow']) return 0;
+    const set = P.model.ui.slow;
     const ms = set !== null && typeof set === 'object' ? set[kind] : set;
     return Math.max(0, Number(ms ?? P.SLOW[kind]) || 0);
   };
@@ -395,12 +445,12 @@ window.Promising ||= {};
   async function prepare (page)
   {
     // The first page: nothing is cached yet
-    await P.lag(P.model.page ? 'cached' : 'fresh');
+    await P.lag(P.model.asked.page ? 'cached' : 'fresh');
     await loadPage(page);
     for (let round = 0; round < 5; round++) {
       const asked = waiting = [];
       try {
-        const model = { ...P.model, page };
+        const model = { ...P.model, asked: { ...P.model.asked, page } };
         P.draw_page(P.visible(page, model), model);
       } catch (e) {
         // The real draw shows what went wrong
@@ -440,7 +490,11 @@ window.Promising ||= {};
     p.el.classList.remove('promising-progress', 'promising-progress-done');
   }
 
+  // A page drawn by the system as a whole, e.g. meta/persons as one table: name → (nodes, model) => dom
+  P.page_draw = {};
+
   P.draw_page = (name, model) => {
+    if (P.page_draw[name]) return P.page_draw[name](P.page(name) || [], model);
     const local = P.local(name);
     if (!local) return P.render.nodes(P.page(name) || [], model);
     return P.render.scope(local.components, () => P.render.nodes(local.content, model));
@@ -451,7 +505,7 @@ window.Promising ||= {};
 
   // - page: [] in the layout component draws the current page, with its title as h1 unless it has one
   P.builtins.page = (vars, model) => {
-    const page = P.visible(model.page, model);
+    const page = P.visible(model.asked.page, model);
     const content = P.local(page)?.content ?? P.page(page);
     // No page yet: on its way (promising.css)
     if (!page) return H.el('div', { class: 'promising-progress promising-page-loading', role: 'progressbar', 'aria-label': 'Loading' });
@@ -479,12 +533,12 @@ window.Promising ||= {};
     H.fullscreen(!!value, part ? element : document.documentElement).catch(() => {});
   }
   document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && P.model.fullscreen) P.set('fullscreen', false);
+    if (!document.fullscreenElement && P.model.ui.fullscreen) P.set('ui.fullscreen', false);
   });
 
   P.draw = () => {
     // Before the first page is ready, e.g. the backend telling something, the bar stays
-    if (!P.model.page) return;
+    if (!P.model.asked?.page) return;
     derive();
     const m = P.model;
     const scroll = window.scrollY;
@@ -493,16 +547,17 @@ window.Promising ||= {};
     H.mount(root, drawn.result);
     P.read = drawn.read;
 
-    const title = P.title(m.page);
-    document.title = title ? `${title} – ${m.site_name}` : m.site_name;
-    paint(P.inherit(m.page, 'icon'), P.inherit(m.page, 'color'));
+    const page = m.asked.page;
+    const title = P.title(page);
+    document.title = title ? `${title} – ${m.config.site_name}` : m.config.site_name;
+    paint(P.inherit(page, 'icon'), P.inherit(page, 'color'));
     markRelated();
 
     // Active dimensions as classes on body: dim-logged-in, dim-dev-code …
     for (const c of [...document.body.classList]) if (c.startsWith('dim-')) document.body.classList.remove(c);
-    for (const [id, on] of Object.entries(m.dimension || {})) if (on) document.body.classList.add('dim-' + id);
-    document.body.classList.toggle('fullscreen', !!m.fullscreen);
-    fullscreen(m.fullscreen || false);
+    for (const [id, on] of Object.entries(m.provided.dimension || {})) if (on) document.body.classList.add('dim-' + id);
+    document.body.classList.toggle('fullscreen', !!m.ui.fullscreen);
+    fullscreen(m.ui.fullscreen || false);
     // Focus that went with the old page (a button that is gone, a field drawn anew) goes to autofocus
     if (!document.activeElement?.isConnected || document.activeElement === document.body) {
       document.querySelector(root)?.querySelector('[autofocus]')?.focus({ preventScroll: true });
@@ -529,11 +584,11 @@ window.Promising ||= {};
   // Links to the page you came from, or to one of its parents, get the class "related"
   function markRelated ()
   {
-    const previous = P.model.previous_page && P.path(P.model.previous_page);
+    const previous = P.model.provided.previous_page && P.path(P.model.provided.previous_page);
     if (!previous) return;
     const hrefs = previous.map(s => s.href);
     for (const a of document.querySelectorAll(`${root} a[data-page]`)) {
-      if (hrefs.includes(a.dataset.page) && a.dataset.page !== P.model.page && a.dataset.page !== P.model.start_page) a.classList.add('related');
+      if (hrefs.includes(a.dataset.page) && a.dataset.page !== P.model.asked.page && a.dataset.page !== P.model.provided.start_page) a.classList.add('related');
     }
   }
 

@@ -18,15 +18,16 @@ data/
 
 ## Names
 
-The site's own names are Swedish, spelt as they are, with words joined by `-`: the page `rösta-från-utlandet` is the file `page/rösta-från-utlandet.yaml` and `?page=rösta-från-utlandet` in the address. The same goes for ids (`brevröstning-aktivt`), person fields (`user.rösträtt.kf`) and values `site.js` adds to the model (`fokus-val-datum`, read in js as `model['fokus-val-datum']`). A key that starts with `_` is switched off (see [yaml.md](yaml.md)), so `_` is not used in names.
+The site's own names are Swedish, spelt as they are, with words joined by `-`: the page `rösta-från-utlandet` is the file `page/rösta-från-utlandet.yaml` and `?page=rösta-från-utlandet` in the address. The same goes for ids (`brevröstning-aktivt`), person fields (`provided.user.rösträtt.kf`), keys in `site` (`site.anmälan`) and values `site.js` adds to the model (`provided.fokus-val-datum`, read in js as `model.provided['fokus-val-datum']`). A key that starts with `_` is switched off (see [yaml.md](yaml.md)), so `_` is not used in names.
 
-The system's own keys stay English, with `_`: `user_id`, `menu_open`, `login_page` …
+The system's own keys stay English, with `_`: `asked.user`, `ui.menu_open`, `config.login_page` …
 
 ## site.js
 
 ```js
 Promising.derive(model => {
-  model.greeting = model.user ? `Hej ${model.user.namn.fnamn}` : 'Hej';
+  const user = model.provided.user;
+  model.provided.greeting = user ? `Hej ${user.namn.fnamn}` : 'Hej';
 });
 
 Promising.start({ data: 'data/', root: '#app', backend: '../system/api.php' });
@@ -36,33 +37,96 @@ Promising.start({ data: 'data/', root: '#app', backend: '../system/api.php' });
 
 ## The model
 
-One plain object, `Promising.model`. It starts from `model.yaml`, then the address: `?user=2&structure=snål&time=2026-09-01&dim=dev-code` and any model path, e.g. `?anmälan.namn=Bo`. What the address says replaces what `model.yaml` starts with: `model.yaml` with `dimension: [ - V: … ]` and `&dim=C` gives C only. Model paths listed in `in_address` (`- in_address: [ - lokal ]`) are kept in the address, so a link like `page:röstningslokal?lokal=1082004` can point to one item and be saved or sent; the back button brings them back too.
+One plain object, `Promising.model`, in five parts. Nothing else lives at the top, so it stays easy to see what is what (`Promising.set` warns about a path in none of them).
 
-Keys that belong to the system:
+| Part | What | Set by |
+|---|---|---|
+| `asked` | what the user asked for: exactly what the address holds | the address, links, the panel, forms that choose something |
+| `config` | the site's settings, fixed while it runs | `model.yaml` |
+| `provided` | what the system works out before every draw | never by hand: it is worked out again |
+| `ui` | how the screen is now; never shared | buttons, the panel |
+| `site` | everything else: what forms send, and so on | forms, `to:` |
+
+```yaml
+# model.yaml: where asked starts, and config, ui and site
+- model:
+  - asked:
+    - structure: default
+    - user: O
+    - dimension:
+      - V: true
+  - config:
+    - site_name: Promising
+    - login_page: login
+```
+
+### asked
 
 | Key | |
 |---|---|
 | `page` | the current page |
-| `previous_page` | the page before; links to it and its parents get the class `related` |
-| `user_id` | the test person's id; a site can have a person who is not logged in, e.g. `O` |
-| `user` | that person, looked up in `persons` |
-| `persons` | every test person |
+| `user` | the test person's id; a site can have a person who is not logged in, e.g. `O` |
 | `structure` | the active structure, `default` unless told otherwise |
+| `time` | the point in time the site is shown at; null is now |
+| `dimension` | the dimensions switched on by hand: `asked.dimension.V` |
+
+These are global: they go along to every page. In the address: `?page=x&user=2&structure=snål&time=2026-09-01T12:00&dim=V,dev-code`. What the address says replaces what `model.yaml` starts with: `model.yaml` with `dimension: [ - V: true ]` and `&dim=C` gives C only.
+
+A part of the structure can declare parameters of its own, for that page and the pages below it:
+
+```yaml
+- structure:
+  - href: vallokaler
+  - title: Vallokaler
+  - asked:
+    - valdistrikt
+    - öppen
+  - structure:
+    - href: vallokal-uppgifter
+```
+
+`asked.valdistrikt` and `asked.öppen` (the open rows of a funneling table) are then in the address while you are on `vallokaler` or `vallokal-uppgifter`, so a link like `page:vallokal-uppgifter?valdistrikt=10/82/0515` points to one item and can be saved or sent, and the back button brings them back. A parameter belongs to the page that declares it: going somewhere it is not declared, or declared by another page (`utlandsmyndigheter` has an `öppen` of its own), it is gone. An object is written with dots in the address: `öppen.LÄN=Blekinge län`.
+
+### config
+
+| Key | |
+|---|---|
+| `site_name` | after the page title in the browser tab |
+| `login_page` | shown instead of pages whose `requires` does not hold |
+| `time_min`, `time_max` | the ends of the timeline in the panel |
+| `shared_files` | files with entries everyone adds to, see backend.md |
+| `panel` | the titles of the panel's sections, see [dimensions.md](dimensions.md) |
+
+A site adds its own, e.g. `config.val`, the elections.
+
+### provided
+
+| Key | |
+|---|---|
+| `user` | the person in `asked.user`, looked up in `persons` |
+| `persons` | every test person |
+| `time` | `asked.time`, or now |
+| `axiom` | every axiom: `provided.axiom.<id>` and `provided.axiom.<id>-news` |
+| `dimension` | every dimension, on when switched on by hand and allowed: `provided.dimension.<id>` |
 | `start_page` | the first page of the active structure |
 | `parent_page` | the page above this one in the structure, `{ href, title }`, or null |
+| `previous_page` | the page before; links to it and its parents get the class `related` |
 | `return_page` | where the login page goes afterwards: the page you came from |
-| `time` | the point in time the site is shown at, now unless told otherwise |
-| `menu_open` | closed again on every page change |
-| `panel_open` | the panel with the dimensions |
-| `fullscreen` | the browser's full screen, and the class `fullscreen` on `<body>` so the site can use the width: `- button: [ - toggle: fullscreen ]`. A selector shows only that part of the page: `- button: [ - to: fullscreen, - value: '.fr' ]`. Escape sets it false |
-| `menu_hidden` | pages hidden from menus and search, by href |
-| `axiom` | every axiom: `axiom.<id>` and `axiom.<id>-news` |
-| `dimension` | every dimension: `dimension.<id>` |
-| `shared_files` | files with entries everyone adds to, see backend.md |
-| `shared` | their entries: `shared.<name>` |
+| `shared` | the entries of the shared files: `provided.shared.<name>` |
 | `backend` | `available`, `name` (of the key), `message`, `conflicts`, `log` |
-| `login_page` | shown instead of pages whose `requires` does not hold |
-| `site_name` | after the page title in the browser tab |
+
+What `site.js` derives goes here too, e.g. `provided.datum-text`.
+
+### ui
+
+| Key | |
+|---|---|
+| `menu_open` | closed again on every page change |
+| `panel_open` | the panel |
+| `fullscreen` | the browser's full screen, and the class `fullscreen` on `<body>` so the site can use the width: `- button: [ - toggle: ui.fullscreen ]`. A selector shows only that part of the page: `- button: [ - to: ui.fullscreen, - value: '.fr' ]`. Escape sets it false |
+| `menu_hidden` | pages hidden from menus and search, by href |
+| `slow` | how slow `dev-slow` is |
+| `group` | the open rows of a group without `open:` |
 
 Change the model only with `Promising.set(path, value)`.
 
@@ -73,8 +137,10 @@ They use the same one-key entries as pages, so the system can both read them and
 ```yaml
 # model.yaml
 - model:
-  - site_name: Promising
-  - user_id: O
+  - asked:
+    - user: O
+  - config:
+    - site_name: Promising
 ```
 
 ```yaml
@@ -116,7 +182,7 @@ Every page can be seen without logging in. A page that needs something, e.g. a l
 ```yaml
 - structure:
   - href: om-mig
-  - requires: axiom.logged-in
+  - requires: provided.axiom.logged-in
 ```
 
 What logged in means is up to the site. Here it is an axiom, true while the person has a personnummer, so the person `O` is not logged in:
@@ -124,7 +190,7 @@ What logged in means is up to the site. Here it is an axiom, true while the pers
 ```yaml
 - axiom:
   - id: logged-in
-  - when: user.personnummer
+  - when: provided.user.personnummer
 ```
 
 The login page is an ordinary page:
@@ -133,13 +199,13 @@ The login page is an ordinary page:
 - per:
   - persons[p]:
     - button:
-      - to: user_id
+      - to: asked.user
       - value: '{p.id}'
       - go: '{return_page}'
       - text: '{p.namn.komplett}'
 ```
 
-Log out by switching to the person who is not logged in: `to: user_id`, `value: O`.
+Log out by switching to the person who is not logged in: `to: asked.user`, `value: O`.
 
 ## Sharing the screen with the panel
 

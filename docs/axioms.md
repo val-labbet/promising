@@ -6,15 +6,15 @@ Pages read them like any other value:
 
 ```yaml
 - if:
-  - axiom.brevröstning-aktivt:
+  - provided.axiom.brevröstning-aktivt:
     - p:
-      - text: '{axiom.brevröstning-aktivt-news}'
+      - text: '{provided.axiom.brevröstning-aktivt-news}'
 ```
 
 | In the model | |
 |---|---|
-| `axiom.<id>` | `true` or `false` |
-| `axiom.<id>-news` | what is new about it right now, or `null` |
+| `provided.axiom.<id>` | `true` or `false` |
+| `provided.axiom.<id>-news` | what is new about it right now, or `null` |
 
 Axioms are worked out in file order, so an axiom can use the ones above it.
 
@@ -27,18 +27,18 @@ The default type. `when`, `all` and `any` take conditions written as in `if`.
 ```yaml
 - axiom:
   - id: myndig
-  - when: user.ålder >= 18
+  - when: provided.user.ålder >= 18
 - axiom:
   - id: kan-rösta-eu
   - all:
-    - axiom.myndig
-    - user.medborgare-eu
+    - provided.axiom.myndig
+    - provided.user.medborgare-eu
   - text: Du får rösta i Europaparlamentsvalet.
 - axiom:
   - id: rösträtt-något
   - any:
-    - user.rösträtt.rd
-    - user.rösträtt.kf
+    - provided.user.rösträtt.rd
+    - provided.user.rösträtt.kf
 ```
 
 All of `when` and `all` must hold, and at least one of `any`. `text` becomes the news while the axiom is true.
@@ -46,8 +46,8 @@ All of `when` and `all` must hold, and at least one of `any`. `text` becomes the
 A condition is a path (true unless empty, `false` or `null`), `!` in front negates, and a comparison compares with a number, a text, `true`/`false`/`null` or a `{path}`:
 
 ```
-user                      user.ålder >= 18          time >= 2026-09-01
-!user                     user.id == 2              user.ålder < {grans}
+provided.user             provided.user.ålder >= 18     provided.time >= 2026-09-01
+!provided.user            asked.user == 2               provided.user.ålder < {config.gräns}
 ```
 
 Numbers compare as numbers, everything else as text, so dates work as long as they are written the same way.
@@ -55,10 +55,10 @@ Numbers compare as numbers, everything else as text, so dates work as long as th
 `in` asks for one of several:
 
 ```
-dimension in (V, P, L)          one of dimension.V, dimension.P and dimension.L is true
-user.kommun in (Lund, Malmö)    the value is one of them
-user.roller in (rm, vd)         the list holds one of them
-!dimension in (V, P)            none of them
+provided.dimension in (V, P, L)         one of provided.dimension.V, .P and .L is true
+provided.user.kommun in (Lund, Malmö)   the value is one of them
+provided.user.roller in (rm, vd)        the list holds one of them
+!provided.dimension in (V, P)           none of them
 ```
 
 The same conditions work in `if` on pages.
@@ -106,7 +106,7 @@ A site can add types in its `site.js`. The function gets the axiom as an object 
 
 ```js
 Promising.axioms.type('weekday', (axiom, model) => {
-  const day = new Date(model.time).getDay();
+  const day = new Date(model.provided.time).getDay();
   return { value: day > 0 && day < 6 };
 });
 ```

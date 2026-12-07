@@ -7,7 +7,7 @@ A page is a list of **nodes**. A node is an entry with one key.
   - text: Min rösträtt
 - p:
   - class: intro
-  - text: Du får rösta i {user.rösträtt.kf}.
+  - text: Du får rösta i {provided.user.rösträtt.kf}.
 ```
 
 ```html
@@ -23,14 +23,14 @@ Inside an element, a **scalar** value is an attribute and a **list** is a child.
 
 | Yaml | Result |
 |---|---|
-| `text: Hej {user.namn.fnamn}` | `Hej Tvåan` |
+| `text: Hej {provided.user.namn.fnamn}` | `Hej Tvåan` |
 | `text: '{nope}'` | **[{nope}]** in red, so the mistake is visible |
 | `text: '{n}'` with `n: null` | nothing |
-| `text: '{user.namn}'` | the object as json |
+| `text: '{provided.user.namn}'` | the object as json |
 | `disabled: '{vars.disabled}'` | the attribute only if the value is true |
-| `text: 'Vad vill {fr.result.namn.fnamn \|\| personen framför dig} göra?'` | the first that has a value: the name, or else the text |
+| `text: 'Vad vill {site.fr.result.namn.fnamn \|\| personen framför dig} göra?'` | the first that has a value: the name, or else the text |
 
-`||` gives something to fall back on when a path is missing, `null` or empty. There can be several, `{user.smeknamn || user.namn.fnamn || du}`. A part with a space, or in quotes (`'du'`), is text; the others are paths. If the last one is a path that is missing too, it shows itself in red.
+`||` gives something to fall back on when a path is missing, `null` or empty. There can be several, `{provided.user.smeknamn || provided.user.namn.fnamn || du}`. A part with a space, or in quotes (`'du'`), is text; the others are paths. If the last one is a path that is missing too, it shows itself in red.
 
 Text is always text. `<b>` in yaml or in the model is shown as characters.
 
@@ -58,7 +58,7 @@ In the browser the three empty `p` are the same; the difference is kept in the y
     - d: M228,192a4,4,0,0,1-4,4H80 …
 ```
 
-The up link in `components.yaml` (`breadcrumb`) is drawn like that, from `parent_page` in the model: `{ href, title }` of the page above, or null at the top.
+The up link in `components.yaml` (`breadcrumb`) is drawn like that, from `provided.parent_page`: `{ href, title }` of the page above, or null at the top.
 
 ## Switched off
 
@@ -79,11 +79,11 @@ It works everywhere: elements, attributes, `if` branches, component variables, a
 
 ## if
 
-The first branch whose condition is true is drawn. A path is true unless it is empty text, an empty list, `false` or `null`. `!` negates. A comparison compares with a number, a text, `true`/`false`/`null` or a `{path}`: `user.ålder >= 18`, `user.id == 2`, `time < 2026-09-01`.
+The first branch whose condition is true is drawn. A path is true unless it is empty text, an empty list, `false` or `null`. `!` negates. A comparison compares with a number, a text, `true`/`false`/`null` or a `{path}`: `provided.user.ålder >= 18`, `asked.user == 2`, `provided.time < 2026-09-01`.
 
 ```yaml
 - if:
-  - user.rösträtt.rd:
+  - provided.user.rösträtt.rd:
     - p:
       - text: Du får rösta i riksdagsvalet.
   - '!user':
@@ -98,15 +98,15 @@ The first branch whose condition is true is drawn. A path is true unless it is e
 
 ```yaml
 - if:
-  - dimension in (V, P, L):
+  - provided.dimension in (V, P, L):
     - p:
       - text: Du ser sidan som väljare, parti eller lokal valadministratör.
-  - user.kommun in (Lund, Malmö):
+  - provided.user.kommun in (Lund, Malmö):
     - p:
       - text: Skåne!
 ```
 
-Axioms (`axiom.x`) and dimensions (`dimension.x`) are read the same way, see [axioms.md](axioms.md) and [dimensions.md](dimensions.md).
+Axioms (`provided.axiom.x`) and dimensions (`provided.dimension.x`) are read the same way, see [axioms.md](axioms.md) and [dimensions.md](dimensions.md).
 
 ## per
 
@@ -144,7 +144,7 @@ With two names, the first is the key: the name in an object, the place in a list
   - text: Min rösträtt
 ```
 
-`page:` links switch page without reloading, keep the back button working and can be opened in a new tab. `javascript:` and `data:` links are removed. A link can also set model paths: `page:röstningslokal?lokal={l.id}` (the parameters are told apart before `{…}` is filled in, so a value may hold `&`) (see `in_address` in [site.md](site.md)).
+`page:` links switch page without reloading, keep the back button working and can be opened in a new tab. `javascript:` and `data:` links are removed. A link can also give parameters of `asked`: `page:röstningslokal?lokal={l.id}` (the parameters are told apart before `{…}` is filled in, so a value may hold `&`). The page keeps them if its part of the structure declares them, see `asked` in [site.md](site.md).
 
 ## Fields and buttons
 
@@ -167,12 +167,12 @@ On a button (or any other element) `to` sets a value when clicked and redraws.
   - to: anmälan.skickad      # set to true, or to value
 - button:
   - text: Logga ut
-  - to: user_id
+  - to: asked.user
   - value: null
   - go: utloggad              # then go to a page
 - button:
   - text: ☰
-  - toggle: menu_open         # flip true/false
+  - toggle: ui.menu_open      # flip true/false
 - tr:
   - toggle: tabell.öppen      # open this row (set to value), or close it if it is open
   - value: '{l.name}'
@@ -203,7 +203,7 @@ A form with `call:` shows it on its button while the service answers. Before the
   - by: LÄN, KOMMUN            # outermost first
   - name: LOKAL                # what an item is called
   - key: LÄNSKOD, KOMMUNKOD, LOKAL   # what tells items apart; several fields give 14/80/Nordstan
-  - open: röstningslokaler.öppen
+  - open: asked.öppen
   - as: tabell
   - table:
     - tr:
@@ -230,13 +230,13 @@ Every row has `name`, `count`, `items`, `groups` (the rows inside, the items in 
 - find:
   - in: röstningslokaler.json
   - key: LÄNSKOD, KOMMUNKOD, LOKAL
-  - value: '{lokal}'
+  - value: '{asked.lokal}'
   - as: röstningslokal
   - h1:
     - text: '{röstningslokal.LOKAL || Ny röstningslokal}'
 ```
 
-If the model already has an item at `as` with the same key (e.g. sent there by a form), that one is shown.
+If the model already has an item at `own` (default `site.<as>`, e.g. `site.röstningslokal`) with the same key, e.g. sent there by a form with `to: site.röstningslokal`, that one is shown.
 
 `- autofocus: null` on a field gives it focus when the page is shown, and again whenever the page is drawn after the focused element went away, e.g. a button like *Försök igen* that is gone once pressed.
 
@@ -270,7 +270,7 @@ A page can define components and axioms for itself, written exactly as in `compo
 
 ```yaml
 - axiom:
-  - id: steg-bild               # axiom.steg-bild, worked out after the global axioms
+  - id: steg-bild               # provided.axiom.steg-bild, worked out after the global axioms
   - all:
     - fr.result
     - '!fr.bild'
@@ -280,7 +280,7 @@ A page can define components and axioms for itself, written exactly as in `compo
     - class: fr-card
     - text: 👤
 - if:
-  - axiom.steg-bild:
+  - provided.axiom.steg-bild:
     - fr-kort: []
 ```
 

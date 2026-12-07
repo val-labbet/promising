@@ -4,11 +4,11 @@
   - dt:
     - text: Vallokal
   - dd:
-    - text: '{user.rösträtt.kf}'
+    - text: '{provided.user.rösträtt.kf}'
   - dt:
     - text: Ansvarig röstmottagare
   - dd:
-    - text: '{user.namn.fnamn} {user.namn.enamn}'
+    - text: '{provided.user.namn.fnamn} {provided.user.namn.enamn}'
 - ul:
   - li:
     - text: Beskriv 'vår' lokal, lägg in tillfälliga meddelanden, t.ex. 'Just nu är det köer', eller 'Vi kommer att stänga tillfälligt 1 timme mellan kl. 13-14 idag.'

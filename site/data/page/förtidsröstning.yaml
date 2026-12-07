@@ -1,7 +1,7 @@
 - p:
   - text: Hantera förtidsröstning.
 - if:
-  - '!user.funk.rm':
+  - '!provided.user.funk.rm':
     - p:
       - text: Du är inte behörig.
   - else:

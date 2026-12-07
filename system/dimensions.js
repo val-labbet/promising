@@ -11,11 +11,12 @@ such as being logged in, is an axiom (axioms.js).
     - group: role                 switched on and off in the panel
   - dimension:
     - id: dev-code
-    - requires: dimension.valfunktionär   can only be on while this holds
+    - requires: provided.dimension.valfunktionär   can only be on while this holds
 
-An active dimension is model.dimension.<id> = true, so pages can use if, and
-the class dim-<id> on <body>, so css can show and hide whole layers.
-Dimensions switched on by hand are kept in the address: ?dim=dev-code,dev-time
+Switched on by hand is asked.dimension.<id> = true, kept in the address:
+?dim=dev-code,dev-slow. Switched on and allowed is provided.dimension.<id> = true,
+so pages can use if, and the class dim-<id> on <body>, so css can show and hide
+whole layers.
 
 The system's own dev dimensions are always there; dimensions.yaml can give
 them other titles or order. See docs/dimensions.md.
@@ -32,11 +33,7 @@ Promising.dimensions = (() => {
     { id: 'dev-text', title: 'Edit text', group: 'dev' },
     { id: 'dev-code', title: 'Edit yaml', group: 'dev' },
     { id: 'dev-variables', title: 'Show variables', group: 'dev' },
-    { id: 'dev-model', title: 'The model', group: 'dev' },
-    { id: 'dev-persons', title: 'Test persons', group: 'dev' },
-    { id: 'dev-time', title: 'Point in time', group: 'dev' },
     { id: 'dev-menu', title: 'Menu visibility', group: 'dev' },
-    { id: 'dev-files', title: 'Files', group: 'dev' },
     { id: 'dev-slow', title: 'Slow connection', group: 'dev' },
   ];
 
@@ -51,22 +48,24 @@ Promising.dimensions = (() => {
 
   const test = (condition, model) => [].concat(condition).every(c => Promising.render.test(String(c), model));
 
-  // Switched on by hand and allowed
+  // Switched on by hand (asked) and allowed: provided.dimension
   function evaluate (model)
   {
-    const state = model.dimension ||= {};
-    for (const d of records) state[d.id] = !!state[d.id] && (d.requires === undefined || test(d.requires, model));
+    const asked = model.asked?.dimension || {};
+    const state = {};
+    for (const d of records) state[d.id] = !!asked[d.id] && (d.requires === undefined || test(d.requires, model));
+    model.provided.dimension = state;
   }
 
-  // Every dimension, with whether it can be switched by hand right now
+  // Every dimension, with whether it is on and can be switched by hand right now
   const states = model => records.map(d => ({
     ...d,
-    on: !!model.dimension?.[d.id],
+    on: !!model.provided?.dimension?.[d.id],
     allowed: d.requires === undefined || test(d.requires, model),
   }));
 
   // Switched on by hand, for the address
-  const chosen = (model = Promising.model) => records.filter(d => model.dimension?.[d.id]).map(d => d.id);
+  const chosen = (model = Promising.model) => records.filter(d => model.asked?.dimension?.[d.id]).map(d => d.id);
 
   return { read, evaluate, states, chosen, list: () => records };
 

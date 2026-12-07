@@ -222,6 +222,103 @@ html.promising-split {
   cursor: default;
 }
 
+/* The panel's sections: a title, and after it what is chosen in the section */
+.promising-section {
+  margin: 0;
+  border-bottom: 1px solid #e4e4e4;
+}
+
+.promising-section > summary {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.6rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.promising-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.promising-section > summary::before {
+  content: '▸';
+  flex: none;
+  width: 0.8em;
+  color: var(--dev);
+  transition: transform 0.15s;
+}
+
+.promising-section[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.promising-section-title {
+  flex: none;
+  font-weight: bold;
+}
+
+.promising-now {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dev);
+  font-size: 0.9em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.promising-section-inside {
+  padding: 0 0 0.9rem 1.4rem;
+}
+
+.promising-section-inside h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.9rem;
+}
+
+.promising-section .promising-dimensions {
+  margin: 0.3rem 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.promising-see-all {
+  margin: 0.5rem 0 0;
+  font-size: 0.9em;
+}
+
+/* Axioms: shown, not chosen */
+.promising-axioms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9em;
+}
+
+.promising-axioms li {
+  padding: 0.1rem 0;
+}
+
+.promising-axiom-value {
+  display: inline-block;
+  min-width: 2.6em;
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  background: #999;
+  color: #fff;
+  font: bold 0.8em/1.5 monospace;
+  text-align: center;
+}
+
+.promising-axioms .true .promising-axiom-value {
+  background: #2a8a3e;
+}
+
+.promising-axioms .false a {
+  color: #777;
+}
+
 /* dev-persons */
 .promising-persons {
   display: flex;
@@ -748,4 +845,81 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   .promising-progress-done::before {
     animation: promising-progress-fill 0.15s ease-out forwards;
   }
+}
+
+/* meta/persons: a row per person, scrolled sideways when wide */
+.meta-table-wrap {
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid #ddd;
+  border-left: 4px solid #6b3fa0;
+  border-radius: 4px;
+}
+
+.meta-table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.meta-table th,
+.meta-table td {
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid #eee;
+  text-align: left;
+  vertical-align: top;
+}
+
+.meta-table thead th {
+  font: 0.9em/1.4 monospace;
+  color: #333;
+  vertical-align: bottom;
+  border-bottom: 2px solid #ccc;
+}
+
+/* The person stays in view when scrolled sideways */
+.meta-table tbody th,
+.meta-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  box-shadow: 1px 0 0 #ddd;
+}
+
+.meta-table tbody th button {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+}
+
+/* The columns of one object: tinted together, a line where the object starts */
+.meta-table .meta-object {
+  color: #6b3fa0;
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+.meta-table .meta-object-shade {
+  background: #f6f2fb;
+}
+
+.meta-table .meta-object-start {
+  border-left: 2px solid #d9cceb;
+}
+
+.meta-table tr.meta-active th[scope=row] {
+  background: #efe8f7;
+}
+
+.meta-table .meta-fields {
+  margin: 0;
+  font-size: 1em;
+}
+
+.meta-absent {
+  color: #bbb;
+}
+
+.meta-table .meta-whole {
+  opacity: 0.45;
 }

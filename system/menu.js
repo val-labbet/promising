@@ -6,7 +6,7 @@ Builtins for navigation.
     - structure: default      optional, the active structure otherwise
     - root: väljare           optional, only the pages below väljare
 
-Pages in model.menu_hidden (set with the dev-menu dimension) are left out of
+Pages in ui.menu_hidden (set with the dev-menu dimension) are left out of
 menus. With dev-menu on they are shown dimmed, with a checkbox to change it.
 
 */
@@ -29,7 +29,7 @@ Promising.builtins ||= {};
 
   function list (items, model, level)
   {
-    const editing = model.dimension?.['dev-menu'];
+    const editing = model.provided?.dimension?.['dev-menu'];
     const shown = items.filter(item => editing || !P.hidden(item.href, model));
     if (!shown.length) return null;
     return H.el('ul', { class: ['menu', `menu-level-${level}`] }, shown.map(item =>
@@ -37,15 +37,15 @@ Promising.builtins ||= {};
         editing && H.el('input', {
           type: 'checkbox',
           class: 'menu-visible',
-          checked: !model.menu_hidden?.[item.href],
+          checked: !model.ui?.menu_hidden?.[item.href],
           'aria-label': item.title ?? item.href,
-          onchange: event => P.set(`menu_hidden.${item.href}`, !event.target.checked),
+          onchange: event => P.set(`ui.menu_hidden.${item.href}`, !event.target.checked),
         }),
         H.el('a', {
           href: P.router ? P.router.url(item.href) : '?page=' + item.href,
           'data-page': item.href,
-          class: item.href === model.page && 'active',
-          'aria-current': item.href === model.page && 'page',
+          class: item.href === model.asked?.page && 'active',
+          'aria-current': item.href === model.asked?.page && 'page',
         }, item.title ?? item.href),
         list(item.structure || [], model, level + 1)
       )
@@ -53,6 +53,6 @@ Promising.builtins ||= {};
   }
 
   // Hidden, or below a hidden page
-  P.hidden = (href, model = P.model) => !!(P.locate(href) || []).some(s => model.menu_hidden?.[s.href]);
+  P.hidden = (href, model = P.model) => !!(P.locate(href) || []).some(s => model.ui?.menu_hidden?.[s.href]);
 
 })();

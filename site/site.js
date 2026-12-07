@@ -3,7 +3,7 @@
 Minasidor: our site built on promising. Everything about elections lives here,
 the system itself knows nothing about them.
 
-Values computed before every render:
+Values computed before every render, in provided:
   datum-text        "Fredag, den 1 mars 2026"
   fokus-val         the nearest election the user can vote in, -14 to +365 days away
   fokus-val-datum   its date
@@ -27,9 +27,9 @@ Pretend services, called from forms with call: (docs/services.md):
   // The nearest election, within -14 to +365 days, of a type the user may vote in
   function focusElection (model, now)
   {
-    const rights = model.user?.rösträtt || {};
+    const rights = model.provided.user?.rösträtt || {};
     let best = null;
-    for (const [date, types] of Object.entries(model.val || {})) {
+    for (const [date, types] of Object.entries(model.config.val || {})) {
       const days = (new Date(date).getTime() - now) / DAY;
       if (days < -14 || days > 365) continue;
       const kinds = Object.keys(types || {});
@@ -40,17 +40,18 @@ Pretend services, called from forms with call: (docs/services.md):
   }
 
   Promising.derive(model => {
-    const time = new Date(model.time);
+    const p = model.provided;
+    const time = new Date(p.time);
     const now = time.getTime();
-    model['datum-text'] = `${DAYS[time.getDay()]}, den ${time.getDate()} ${MONTHS[time.getMonth()]} ${time.getFullYear()}`;
+    p['datum-text'] = `${DAYS[time.getDay()]}, den ${time.getDate()} ${MONTHS[time.getMonth()]} ${time.getFullYear()}`;
 
     const focus = focusElection(model, now);
-    model['fokus-val'] = focus && { datum: focus.datum, typer: focus.typer };
-    model['fokus-val-datum'] = focus?.datum ?? null;
+    p['fokus-val'] = focus && { datum: focus.datum, typer: focus.typer };
+    p['fokus-val-datum'] = focus?.datum ?? null;
 
     const days = focus ? Math.ceil((new Date(focus.datum).getTime() - now) / DAY) : null;
-    model['dagar-till-val'] = days > 0 ? days : null;
-    model['val-dagar-text'] = days > 0 ? `${days} ${days === 1 ? 'dag' : 'dagar'} kvar till`
+    p['dagar-till-val'] = days > 0 ? days : null;
+    p['val-dagar-text'] = days > 0 ? `${days} ${days === 1 ? 'dag' : 'dagar'} kvar till`
       : days === 0 ? 'Valdagen är idag —'
       : null;
   });

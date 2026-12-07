@@ -3,25 +3,25 @@
 - label:
   - text: Riksdagsval — antal röster
 - input:
-  - to: resultat.rd
+  - to: site.resultat.rd
   - type: text
 - label:
   - text: Regionfullmäktige — antal röster
 - input:
-  - to: resultat.rf
+  - to: site.resultat.rf
   - type: text
 - label:
   - text: Kommunfullmäktige — antal röster
 - input:
-  - to: resultat.kf
+  - to: site.resultat.kf
   - type: text
 - button:
   - text: Skicka rapport
-  - to: resultat.skickad
+  - to: site.resultat.skickad
   - value: ja
 - span:
   - if:
-    - resultat.skickad:
+    - site.resultat.skickad:
       - p:
         - text: Rapport skickad. Tack!
     - else:

@@ -2,11 +2,11 @@
   - text: Det finns många partier som på olika sätt vill ha ditt stöd för att kunna gå vidare i valet.
 - button:
   - text: Skriv under
-  - to: stöd.skickad
+  - to: site.stöd.skickad
   - value: ja
 - span:
   - if:
-    - stöd.skickad:
+    - site.stöd.skickad:
       - p:
         - text: Din underskrift är mottagen.
     - else:

@@ -2,7 +2,7 @@
   - text: Saknar du din rösträtt? Fyll i en anmälan nedan.
 - form:
   - call: folkbokföring
-  - to: anmälan
+  - to: site.anmälan
   - label:
     - for: anmälan-personnummer
     - text: Personnummer
@@ -10,7 +10,7 @@
     - id: anmälan-personnummer
     - name: personnummer
     - type: text
-    - value: '{anmälan.sent.personnummer}'
+    - value: '{site.anmälan.sent.personnummer}'
     - required: null
   - label:
     - for: anmälan-anledning
@@ -21,12 +21,12 @@
   - button:
     - text: Skicka anmälan
 - if:
-  - anmälan.loading:
+  - site.anmälan.loading:
     - p:
       - text: Skickar…
-  - anmälan.error:
+  - site.anmälan.error:
     - p:
-      - text: '{anmälan.error}'
-  - anmälan.result:
+      - text: '{site.anmälan.error}'
+  - site.anmälan.result:
     - p:
-      - text: Anmälan registrerad för {anmälan.result.namn.komplett}. Du kommer att kontaktas.
+      - text: Anmälan registrerad för {site.anmälan.result.namn.komplett}. Du kommer att kontaktas.

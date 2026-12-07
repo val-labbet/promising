@@ -1,2 +1,2 @@
 - p:
-  - text: '{user}'
+  - text: '{provided.user}'

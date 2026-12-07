@@ -14,8 +14,8 @@
   - in: vallokaler.json
   - fields:
     - LOKAL
-    - ADRESS2
-    - VALDISTRIKT
+    - GATUADRESS
+    - ORT
     - KOMMUN
   - placeholder: Sök på ort, adress eller lokal…
   - max: 20
@@ -24,13 +24,15 @@
     - per:
       - search.hits[v]:
         - li:
-          - strong:
-            - text: '{v.LOKAL}'
-          - br: []
-          - small:
-            - text: '{v.ADRESS2}, {v.KOMMUN} ({v.VALDISTRIKT})'
+          - a:
+            - href: page:vallokal-uppgifter?valdistrikt={v.LÄNSKOD}/{v.KOMMUNKOD}/{v.VALDISTRIKTKOD}
+            - strong:
+              - text: '{v.LOKAL}'
+            - br: []
+            - small:
+              - text: '{v.ADRESS2}, {v.KOMMUN} ({v.VALDISTRIKT})'
   - if:
     - search.none:
       - p:
         - class: search-empty
-        - text: Ingen vallokal hittades.
+        - text: Ingen hittades.

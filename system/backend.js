@@ -14,7 +14,7 @@ everything can be read, nothing saved.
 
 Every few seconds the backend is asked for the files' hashes. A file someone
 else has saved is loaded again, unless it has been changed here too: then it
-is a conflict, shown with dev-files.
+is a conflict, shown with dev-code.
 
 In the model:
 
@@ -40,7 +40,7 @@ Promising.backend = (() => {
   let latest = {};
   let url = null;
 
-  const state = () => P.model.backend ||= { available: false, name: null, message: null, conflicts: [], log: [] };
+  const state = () => P.model.provided.backend ||= { available: false, name: null, message: null, conflicts: [], log: [] };
   const tell = message => { state().message = message; P.draw(); };
 
   function readKey ()
@@ -82,7 +82,7 @@ Promising.backend = (() => {
       Object.assign(hashes, (await api('stat')).files);
       s.available = true;
     } catch (error) {
-      // Shown in dev-files, e.g. a copy without private/config.json
+      // Shown in dev-code, e.g. a copy without private/config.json
       s.available = false;
       s.message = error.message;
       return P.draw();
@@ -164,7 +164,7 @@ Promising.backend = (() => {
   async function store (name, data)
   {
     const path = name.endsWith('.yaml') ? name : name + '.yaml';
-    const entry = { entry: P.records.write({ id: Date.now().toString(36), user: P.model.user_id, time: P.model.time, ...data }) };
+    const entry = { entry: P.records.write({ id: Date.now().toString(36), user: P.model.asked.user, time: P.model.provided.time, ...data }) };
 
     if (!state().available || !state().name) {
       P.files[path] = [...(Array.isArray(P.files[path]) ? P.files[path] : []), entry];

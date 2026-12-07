@@ -1,14 +1,14 @@
 /*
 
 Axioms: statements about the model that are true or false, worked out again
-on every change. Pages read them as axiom.<id>, and what is new about them as
-axiom.<id>-news.
+on every change. Pages read them as provided.axiom.<id>, and what is new about
+them as provided.axiom.<id>-news.
 
-  - axiom:                            model.axiom.kan-rösta = true
+  - axiom:                            provided.axiom.kan-rösta = true
     - id: kan-rösta
     - all:
-      - user
-      - user.alder >= 18
+      - provided.user
+      - provided.user.alder >= 18
 
 Types (type: condition when left out):
 
@@ -43,20 +43,20 @@ Promising.axioms = (() => {
 
   function evaluate (model)
   {
-    model.axiom = {};
+    model.provided.axiom = {};
     add(records, model);
   }
 
   // More axioms after those in axioms.yaml, e.g. a page's own; one with the same id wins
   function add (list, model)
   {
-    model.axiom ||= {};
+    const result = model.provided.axiom ||= {};
     for (const axiom of list) {
       const type = types[axiom.type || 'condition'];
       if (!type) console.warn('[promising] unknown axiom type', axiom.type);
       const { value = false, news = null } = (type && type(axiom, model)) || {};
-      model.axiom[axiom.id] = !!value;
-      model.axiom[axiom.id + '-news'] = news;
+      result[axiom.id] = !!value;
+      result[axiom.id + '-news'] = news;
     }
   }
 
@@ -79,7 +79,7 @@ Promising.axioms = (() => {
   // Everything is counted in days. With an anchor, 0 is the anchor date and
   // '-5, 20:00' is 20:00 five days before it; without, start and end are dates.
   type('time-window', (axiom, model) => {
-    const now = new Date(model.time).getTime() / DAY;
+    const now = new Date(model.provided.time).getTime() / DAY;
     let zero = 0;
     if (axiom.anchor) {
       const anchor = H.get(model, axiom.anchor);

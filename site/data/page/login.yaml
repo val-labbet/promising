@@ -3,13 +3,13 @@
 - ul:
   - class: person-list
   - per:
-    - persons[p]:
+    - provided.persons[p]:
       - li:
         - button:
           - class: person-button
-          - to: user_id
+          - to: asked.user
           - value: '{p.id}'
-          - go: '{return_page}'
+          - go: '{provided.return_page}'
           - span:
             - class: person-name
             - text: '{p.id}. {p.namn.fnamn} {p.namn.enamn}'

@@ -1,23 +1,23 @@
 /*
 
-Dev dimensions: the tools for building a site, each one a dimension that is
-switched on in the panel. They replace promisi's experiment layer.
+Dev dimensions: the tools for building a site, each one a dimension, and the
+panel they are switched on in. They replace promisi's experiment layer.
 
   dev-text        click a text on the page to edit it; Enter adds a paragraph after
-  dev-code        the yaml of the page, in the panel under its switch, applied as you type
+  dev-code        the yaml of the page, applied as you type, and the files changed
   dev-variables   marks what if and {path} the page is drawn from (css in promising.css)
-  dev-model       the model as a tree you can change
-  dev-persons     log in as any test person; marks those who would see the page differently
-  dev-time        a timeline for the point in time the site is shown at
   dev-menu        checkboxes in menus to hide pages, and export of what is left
-  dev-files       download what has changed, upload a file, go back to what was loaded
   dev-slow        a slow connection: what is not cached, page changes and services wait longer
 
-The panel is opened with model.panel_open, e.g. from a button in the layout:
+The panel has sections that open one by one: content (the tools above), test
+person, dimensions, axioms, structure, simulate (point in time, slow connection)
+and the model. A closed section shows what is chosen in it after its title.
+
+The panel is opened with ui.panel_open, e.g. from a button in the layout:
 
   - button:
     - text: ⚙
-    - toggle: panel_open
+    - toggle: ui.panel_open
 
 Changes stay in the browser. Download them, or (later) save them through the backend.
 
@@ -30,7 +30,7 @@ window.Promising ||= {};
   'use strict';
 
   const P = Promising;
-  const on = id => !!P.model.dimension?.[id];
+  const on = id => !!P.model.provided?.dimension?.[id];
   const META = ['model', 'structures', 'components', 'persons', 'axioms', 'dimensions', 'links'].map(n => n + '.yaml');
 
   let panel = null;
@@ -46,10 +46,10 @@ window.Promising ||= {};
       root.after(panel);
       addEventListener('resize', () => fit());
     }
-    panel.hidden = !m.panel_open;
+    panel.hidden = !m.ui.panel_open;
     code.update(m);
     // Not drawn again while the yaml is being typed, so it keeps focus; it catches up on blur
-    if (m.panel_open && !code.typing()) code.keep(() => H.mount(inside, panelContent(m)));
+    if (m.ui.panel_open && !code.typing()) code.keep(() => H.mount(inside, panelContent(m)));
     fit();
   });
 
@@ -115,19 +115,84 @@ window.Promising ||= {};
 
   // ── The panel ───────────────────────────────────────────────────────────────
 
+  // The panel's sections, each opened by itself. A closed section still shows what is
+  // chosen in it after its title. The titles can be changed in model.yaml, under config:
+  //   - panel: [ - content: Hantera innehåll, - person: Testperson, … ]
+  const TITLES = {
+    content: 'Content', person: 'Test person', dimension: 'Dimensions', axiom: 'Axioms',
+    structure: 'Structure', simulate: 'Simulate', time: 'Point in time', slow: 'Slow', model: 'The model',
+  };
+  const title = (m, key) => m.config.panel?.[key] ?? TITLES[key];
+
+  // Dev dimensions that belong to a section of their own; the rest are content tools
+  const PLACED = { 'dev-menu': 'structure', 'dev-slow': 'simulate' };
+
   function panelContent (m)
   {
+    const all = P.dimensions.states(m);
+    const dev = all.filter(d => d.group === 'dev');
+    const person = m.provided.user;
+    const chosen = all.filter(d => d.group !== 'dev' && d.on);
+    const axiom = m.provided.axiom || {};
+    const truths = Object.keys(axiom).filter(k => !k.endsWith('-news') && axiom[k]);
+    const moved = P.time_moved?.();
     return [
       H.el('div', { class: 'promising-panel-head' },
         H.el('strong', 'Promising'),
-        H.el('button', { type: 'button', 'aria-label': 'Close', onclick: () => P.set('panel_open', false) }, '✕')),
-      dimensions(m),
-      H.el('section', { class: 'promising-meta' }, P.structures.meta
-        ? P.builtins.menu({ structure: 'meta' }, m)
-        : H.el('ul', ['pages', ...META.map(f => f.replace('.yaml', ''))].map(n => H.el('li', H.el('a', { href: P.router.url('meta/' + n), 'data-page': 'meta/' + n }, n))))),
+        H.el('button', { type: 'button', 'aria-label': 'Close', onclick: () => P.set('ui.panel_open', false) }, '✕')),
+      section('content', title(m, 'content'), dev.filter(d => d.on && !PLACED[d.id]).map(d => d.title || d.id).join(', '),
+        () => switches(dev.filter(d => !PLACED[d.id]), m)),
+      section('person', title(m, 'person'), person ? `${name(person) || person.id} (${person.id})` : String(m.asked.user ?? ''),
+        () => [persons(m), seeAll('meta/persons')]),
+      section('dimension', title(m, 'dimension'), chosen.map(d => d.id).join(', '),
+        () => [switches(all.filter(d => d.group !== 'dev'), m), seeAll('meta/dimensions')]),
+      section('axiom', title(m, 'axiom'), truths.join(', '),
+        () => [axioms(m), seeAll('meta/axioms')]),
+      section('structure', title(m, 'structure'), String(m.asked.structure ?? ''),
+        () => [structures(m), switches(dev.filter(d => PLACED[d.id] === 'structure'), m), seeAll('meta/structures')]),
+      section('simulate', title(m, 'simulate'),
+        [moved && String(m.provided.time).replace('T', ' ').slice(0, 16), on('dev-slow') && title(m, 'slow')].filter(Boolean).join(', '),
+        () => [H.el('h3', title(m, 'time')), timeline(m), switches(dev.filter(d => PLACED[d.id] === 'simulate'), m)]),
+      section('model', title(m, 'model'), '', () => H.el('div', { class: 'promising-tree' }, tree(m, ''))),
+      H.el('p', { class: 'promising-meta' },
+        H.el('a', { href: P.router.url('meta/pages'), 'data-page': 'meta/pages', class: m.asked.page === 'meta/pages' && 'active' },
+          P.title('meta/pages') ?? 'Meta level', ' →')),
       keeper,
     ];
   }
+
+  // Which sections are open, kept in this browser
+  const OPEN = 'promising-panel-open';
+  const opened = (() => {
+    try { return new Set(JSON.parse(localStorage.getItem(OPEN)) || []); } catch { return new Set(); }
+  })();
+  const remember = () => { try { localStorage.setItem(OPEN, JSON.stringify([...opened])); } catch {} };
+
+  // A section, with what is chosen in it after the title; its content is made when it is open
+  function section (id, heading, now, content)
+  {
+    const details = H.el('details', {
+      class: ['promising-section', 'promising-section-' + id],
+      ontoggle: () => {
+        if (details.open === opened.has(id)) return;
+        details.open ? opened.add(id) : opened.delete(id);
+        remember();
+        if (details.open && details.childNodes.length === 1) details.append(H.el('div', { class: 'promising-section-inside' }, content()));
+      },
+    }, H.el('summary',
+      H.el('span', { class: 'promising-section-title' }, heading),
+      now && H.el('span', { class: 'promising-now', title: now }, now)));
+    if (opened.has(id)) {
+      details.open = true;
+      details.append(H.el('div', { class: 'promising-section-inside' }, content()));
+    }
+    return details;
+  }
+
+  // Meta page that shows them all
+  const seeAll = page => P.page(page) !== undefined || P.title(page)
+    ? H.el('p', { class: 'promising-see-all' }, H.el('a', { href: P.router.url(page), 'data-page': page }, P.title(page) ?? page, ' →'))
+    : null;
 
   // Save where the site is now as a link (links.yaml, shown on meta/pages and meta/links).
   // Made once, so a name being typed survives the panel being drawn again.
@@ -143,45 +208,63 @@ window.Promising ||= {};
     }, name, H.el('button', { type: 'submit' }, 'Save this state'));
   })();
 
+  // What a dev dimension shows, right under its switch
   const under = {
-    'dev-code': () => code.section,
-    'dev-model': m => H.el('div', { class: 'promising-tree' }, tree(m, '')),
-    'dev-persons': m => persons(m),
-    'dev-time': m => timeline(m),
+    'dev-code': () => [code.section, files()],
     'dev-menu': m => menuExport(m),
-    'dev-files': () => files(),
     'dev-slow': m => slowness(m),
   };
 
-  function dimensions (m)
+  // A checkbox per dimension
+  function switches (list, m)
   {
-    const groups = {};
-    for (const d of P.dimensions.states(m)) (groups[d.group || 'dimension'] ||= []).push(d);
-    return Object.entries(groups).map(([group, list]) => H.el('fieldset', { class: 'promising-dimensions' },
-      H.el('legend', group),
-      list.map(d => [H.el('label', {
-        class: [!d.allowed && 'disabled', group !== 'dev' && !asked(d.id) && 'unasked'],
-        title: group !== 'dev' && !asked(d.id) ? 'Not asked about on this page: switching it changes nothing here' : null,
+    if (!list.length) return null;
+    return H.el('div', { class: 'promising-dimensions' }, list.map(d => {
+      const dev = d.group === 'dev';
+      return [H.el('label', {
+        class: [!d.allowed && 'disabled', !dev && !asked(d.id) && 'unasked'],
+        title: !dev && !asked(d.id) ? 'Not asked about on this page: switching it changes nothing here' : null,
       },
         H.el('input', {
           type: 'checkbox',
           checked: d.on,
           disabled: !d.allowed,
           onchange: event => {
-            P.set(`dimension.${d.id}`, event.target.checked);
+            P.set(`asked.dimension.${d.id}`, event.target.checked);
             // Menu visibility is set in the main menu, so open it, and close it again after
-            if (d.id === 'dev-menu') P.set('menu_open', event.target.checked);
+            if (d.id === 'dev-menu') P.set('ui.menu_open', event.target.checked);
           },
         }),
         ' ', d.title || d.id),
-        // What a dev dimension shows sits right under its switch
-        d.on && under[d.id] && H.el('div', { class: 'promising-under' }, under[d.id](m))])));
+        d.on && under[d.id] && H.el('div', { class: 'promising-under' }, under[d.id](m))];
+    }));
+  }
+
+  // Every axiom, true or false right now; not chosen, only shown
+  function axioms (m)
+  {
+    const axiom = m.provided.axiom || {};
+    const ids = Object.keys(axiom).filter(k => !k.endsWith('-news'));
+    if (!ids.length) return H.el('p', { class: 'promising-hint' }, 'No axioms.');
+    return H.el('ul', { class: 'promising-axioms' }, ids.map(id => H.el('li', { class: axiom[id] ? 'true' : 'false' },
+      H.el('span', { class: 'promising-axiom-value' }, axiom[id] ? 'true' : 'false'), ' ',
+      H.el('a', { href: P.router.url('meta/axioms') + '#axiom-' + id, 'data-page': 'meta/axioms' }, id),
+      axiom[id + '-news'] && H.el('span', { class: 'promising-hint' }, ' news'))));
+  }
+
+  // The structures, one chosen
+  function structures (m)
+  {
+    const active = m.asked.structure || 'default';
+    return H.el('div', { class: 'promising-dimensions' }, Object.keys(P.structures).map(id => H.el('label',
+      H.el('input', { type: 'radio', name: 'promising-structure', checked: id === active, onchange: () => P.set('asked.structure', id) }),
+      ' ', id)));
   }
 
 
   // Whether the page asks about a dimension: a condition read dimension.<id> in the last draw
-  // (dimension in (V, P) reads dimension.V and dimension.P), or the css has a rule with .dim-<id>
-  const asked = id => !!P.read?.has('dimension.' + id) || styled().has(id);
+  // (provided.dimension in (V, P) reads provided.dimension.V and .P), or the css has a rule with .dim-<id>
+  const asked = id => !!P.read?.has('provided.dimension.' + id) || styled().has(id);
 
   let styledIds = null;
   function styled ()
@@ -201,7 +284,7 @@ window.Promising ||= {};
   }
 
 
-  // ── dev-persons ─────────────────────────────────────────────────────────────
+  // ── Test persons ───────────────────────────────────────────────────────────
 
   // Each button is a person, in the order of persons.yaml. A person's path is the if branches
   // taken while drawing this page: the same frame colour means the same path, no colour the
@@ -210,7 +293,7 @@ window.Promising ||= {};
   function persons (m)
   {
     const mine = look(m);
-    const looks = P.persons.map(p => String(p.id) === String(m.user_id) ? mine : look(P.derived({ user_id: p.id })));
+    const looks = P.persons.map(p => String(p.id) === String(m.asked.user) ? mine : look(P.derived({ user: p.id })));
     const paths = [...new Set(looks.map(l => l.path).filter(path => path !== mine.path))];
     return [
       H.el('div', { class: 'promising-persons' }, P.persons.map((p, i) => {
@@ -223,7 +306,7 @@ window.Promising ||= {};
           class: ['promising-person', theirs === mine && 'active',
             other >= 0 ? 'promising-path-' + (other % 8 + 1) : theirs.text !== mine.text && 'promising-path-text'],
           title: [[name(p), p.syfte].filter(Boolean).join(' – '), ...plus, ...minus].join('\n'),
-          onclick: () => P.set('user_id', p.id),
+          onclick: () => P.set('asked.user', p.id),
         }, String(p.id));
       })),
       H.el('p', { class: 'promising-legend' },
@@ -237,12 +320,12 @@ window.Promising ||= {};
   // The page as this model would draw it: the if branches taken, and the text
   function look (m)
   {
-    const { result, taken } = P.render.watch(() => P.draw_page(P.visible(m.page, m), m));
+    const { result, taken } = P.render.watch(() => P.draw_page(P.visible(m.asked.page, m), m));
     return { path: [...taken].sort().join('\n'), taken, text: H.el('div', result).textContent };
   }
 
 
-  // ── dev-time ────────────────────────────────────────────────────────────────
+  // ── Point in time ───────────────────────────────────────────────────────────
 
   const pad = n => String(n).padStart(2, '0');
   const local = ms => {
@@ -252,14 +335,15 @@ window.Promising ||= {};
 
   function timeline (m)
   {
-    const now = new Date(m.time).getTime();
+    const now = new Date(m.provided.time).getTime();
     const year = 365 * 86400000;
-    const min = m.time_min ? new Date(m.time_min).getTime() : now - 5 * year;
-    const max = m.time_max ? new Date(m.time_max).getTime() : now + 5 * year;
+    const { time_min, time_max } = m.config;
+    const min = time_min ? new Date(time_min).getTime() : now - 5 * year;
+    const max = time_max ? new Date(time_max).getTime() : now + 5 * year;
 
     const exact = H.el('input', {
       type: 'datetime-local', class: 'promising-time-input', min: local(min), max: local(max), value: local(now),
-      onchange: () => exact.value && P.set('time', exact.value + ':00'),
+      onchange: () => exact.value && P.set('asked.time', exact.value + ':00'),
     });
     const slider = H.el('input', {
       type: 'range', class: 'promising-time-slider', min, max, value: now, 'aria-label': 'Point in time',
@@ -267,9 +351,9 @@ window.Promising ||= {};
       oninput: () => {
         const t = local(Number(slider.value));
         exact.value = t;
-        P.set('time', t + ':00', { render: false });
+        P.set('asked.time', t + ':00', { render: false });
       },
-      onchange: () => P.set('time', local(Number(slider.value)) + ':00'),
+      onchange: () => P.set('asked.time', local(Number(slider.value)) + ':00'),
     });
 
     const years = [];
@@ -282,7 +366,7 @@ window.Promising ||= {};
       slider,
       H.el('div', { class: 'promising-time-years' }, years),
       H.el('div', { class: 'promising-time-exact' }, exact,
-        H.el('button', { type: 'button', onclick: () => P.set('time', local(Date.now()) + ':00') }, 'Now')),
+        H.el('button', { type: 'button', onclick: () => P.set('asked.time', null) }, 'Now')),
     ];
   }
 
@@ -303,7 +387,7 @@ window.Promising ||= {};
       const slider = H.el('input', {
         type: 'range', min: 0, max: 5000, step: 250, value: P.slow(kind), 'aria-label': title,
         oninput: () => { shown.textContent = `${slider.value} ms`; },
-        onchange: () => P.set(`slow.${kind}`, Number(slider.value)),
+        onchange: () => P.set(`ui.slow.${kind}`, Number(slider.value)),
       });
       return H.el('label', { class: 'promising-slow', title: about },
         H.el('span', { class: 'promising-slow-title' }, title), slider, shown);
@@ -316,14 +400,14 @@ window.Promising ||= {};
   // The active structure without the hidden pages, as a structures.yaml record
   function menuExport (m)
   {
-    const keep = items => items.filter(s => !m.menu_hidden?.[s.href]).map(s => {
+    const keep = items => items.filter(s => !m.ui.menu_hidden?.[s.href]).map(s => {
       const { structure, ...rest } = s;
       const below = keep(structure || []);
       return below.length ? { ...rest, structure: below } : rest;
     });
     const d = new Date();
-    const id = `${m.structure}-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
-    const hidden = Object.values(m.menu_hidden || {}).filter(Boolean).length;
+    const id = `${m.asked.structure}-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+    const hidden = Object.values(m.ui.menu_hidden || {}).filter(Boolean).length;
 
     return [
       H.el('p', `Untick pages in the menu to hide them. ${hidden} hidden.`),
@@ -334,12 +418,12 @@ window.Promising ||= {};
           H.download(id + '.yaml', P.yaml.dump([record]), 'text/yaml;charset=utf-8');
         },
       }, 'Download the structure'),
-      hidden > 0 && H.el('button', { type: 'button', onclick: () => P.set('menu_hidden', {}) }, 'Show all'),
+      hidden > 0 && H.el('button', { type: 'button', onclick: () => P.set('ui.menu_hidden', {}) }, 'Show all'),
     ];
   }
 
 
-  // ── dev-files ───────────────────────────────────────────────────────────────
+  // ── Files changed ───────────────────────────────────────────────────────────
 
   const download = path => H.download(path.split('/').pop(), P.yaml.dump(P.files[path]), 'text/yaml;charset=utf-8');
 
@@ -348,7 +432,7 @@ window.Promising ||= {};
   // Whether the backend is there, who we are to it, and what happened last
   function backendState ()
   {
-    const b = P.model.backend;
+    const b = P.model.provided.backend;
     if (!b || !P.backend?.configured()) return H.el('p', { class: 'promising-hint' }, 'No backend: changes stay in this browser until you download them.');
     return H.el('div', { class: 'promising-backend' },
       H.el('p', !b.available ? 'The backend does not answer.'
@@ -358,7 +442,7 @@ window.Promising ||= {};
       b.message && H.el('p', { class: 'promising-status' }, b.message));
   }
 
-  const canSave = () => !!P.model.backend?.name;
+  const canSave = () => !!P.model.provided.backend?.name;
 
   function files ()
   {
@@ -391,7 +475,7 @@ window.Promising ||= {};
           H.el('button', { type: 'button', onclick: () => download(path) }, 'Download'), ' ',
           H.el('button', { type: 'button', onclick: () => revert([path]) }, 'Undo'))))
         : H.el('p', 'Nothing has changed.'),
-      H.el('button', { type: 'button', onclick: () => download(P.file(P.model.page)) }, 'Download this page'),
+      H.el('button', { type: 'button', onclick: () => download(P.file(P.model.asked.page)) }, 'Download this page'),
       H.el('button', { type: 'button', onclick: () => upload.click() }, 'Upload a file'),
       changed.length > 1 && canSave() && H.el('button', { type: 'button', onclick: async () => { for (const p of changed) await P.backend.save(p); } }, 'Save all'),
       changed.length > 1 && H.el('button', { type: 'button', onclick: () => revert(changed) }, 'Undo all'),
@@ -401,7 +485,7 @@ window.Promising ||= {};
   }
 
 
-  // ── dev-model ───────────────────────────────────────────────────────────────
+  // ── The model ───────────────────────────────────────────────────────────────
 
   const open = new Set();
 
@@ -497,7 +581,7 @@ window.Promising ||= {};
     const view = H.el('pre', { class: 'promising-code-view', 'aria-hidden': 'true' });
     const message = H.el('p', { class: 'promising-code-message' });
     const name = H.el('code');
-    // What saving gave is told here too, not only in dev-files
+    // What saving gave is told here too, not only in the list of files
     const save = H.el('button', {
       type: 'button',
       hidden: true,
@@ -505,7 +589,7 @@ window.Promising ||= {};
         if (area.value !== (P.files[shown] ? P.yaml.dump(P.files[shown]) : '')) apply();
         if (broken) return;
         await P.backend.save(current());
-        message.textContent = P.model.backend?.message || '';
+        message.textContent = P.model.provided.backend?.message || '';
       },
     }, 'Save');
     // Pressing a button would otherwise blur the textarea, and the draw on blur moves the
@@ -517,7 +601,7 @@ window.Promising ||= {};
     const section = H.el('section', { class: 'promising-code', hidden: true }, head,
       H.el('div', { class: 'promising-code-editor' }, view, area), message);
 
-    const current = () => P.file(P.model.page);
+    const current = () => P.file(P.model.asked.page);
 
     function show ()
     {
@@ -659,7 +743,7 @@ window.Promising ||= {};
       let key = 'text';
       const variable = typeof own?.text === 'string' && own.text.match(/^\{vars\.([\w-]+)\}$/);
       if (variable && origin.caller) { list = origin.caller; key = variable[1]; }
-      // A text made only of values from the model, like '{site_name}', is not edited here
+      // A text made only of values from the model, like '{config.site_name}', is not edited here
       else if (typeof own.text === 'string' && own.text.includes('{') && !/[\p{L}\p{N}]/u.test(own.text.replace(/\{[^{}]*\}/g, ''))) return null;
       return { el: e, tag, list, key, origin };
     }

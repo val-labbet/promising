@@ -10,7 +10,7 @@ by some fields, counted and sorted, for a table that opens row by row.
     - label: LOKAL                 something more to show about an item, e.g. a link text
     - key: LOKALID                 what tells items apart (default: name); several
                                    fields, e.g. LÄNSKOD, KOMMUNKOD, LOKAL, give 14/80/Nordstan
-    - open: röstningslokaler.öppen where in the model the open rows are kept
+    - open: asked.öppen            where in the model the open rows are kept (default ui.group.<as>)
     - as: tabell                   what the tree is called below (default: group)
     - table: …                     how it looks, drawn with {tabell.…}
 
@@ -39,11 +39,12 @@ The find builtin: one item, e.g. the one a link points to.
   - find:
     - in: röstningslokaler.json    a json list in data/, or a list in the model
     - key: LOKALID                 the field (or fields, as for group) to look in
-    - value: '{lokal}'             what it should be; nothing → no item
+    - value: '{asked.lokal}'       what it should be; nothing → no item
     - as: röstningslokal           what it is called below
+    - own: site.röstningslokal     an item of its own, e.g. sent from a form (default site.<as>)
     - h1: …                        drawn with {röstningslokal.…}, null if none
 
-If the model already has an item at as with the same key, e.g. sent from a
+If the model already has an item at own with the same key, e.g. sent from a
 form there, that one is shown instead.
 
 The json is loaded once. A page that is gone to waits for it before it is
@@ -142,7 +143,7 @@ Promising.builtins ||= {};
 
   P.builtins.group = (vars, model, raw) => {
     const as = String(vars.as || 'group');
-    const spec = { name: vars.name, label: vars.label, key: vars.key, open: String(vars.open || 'promising-group.' + as) };
+    const spec = { name: vars.name, label: vars.label, key: vars.key, open: String(vars.open || 'ui.group.' + as) };
     const items = list(vars.in, model);
     if (!items) return null;
 
@@ -154,14 +155,14 @@ Promising.builtins ||= {};
     const as = String(vars.as || 'item');
     const key = vars.key;
     const value = empty(vars.value) ? '' : String(vars.value);
-    const own = H.get(model, as);
+    const own = H.get(model, String(vars.own || 'site.' + as));
     let item = own && typeof own === 'object' && (idOf(own, key) ?? '') === value ? own : null;
     if (!item && value) {
       const items = list(vars.in, model);
       if (!items) return null;
       item = items.find(i => idOf(i, key) === value) ?? null;
     }
-    return P.render.nodes(look(raw, ['in', 'key', 'value', 'as']), { ...model, [as]: item });
+    return P.render.nodes(look(raw, ['in', 'key', 'value', 'as', 'own']), { ...model, [as]: item });
   };
 
 })();

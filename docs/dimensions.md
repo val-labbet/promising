@@ -12,22 +12,22 @@ What simply is true or false, like being logged in, is not a dimension but an [a
 - dimension:
   - id: dev-code
   - title: Redigera yaml
-  - requires: dimension.partifunktionar   # can only be on while this holds
+  - requires: provided.dimension.partifunktionar   # can only be on while this holds
 ```
 
-`requires` takes conditions written as in `if` (see [axioms.md](axioms.md)), one or a list, and can use axioms: `requires: axiom.logged-in`.
+`requires` takes conditions written as in `if` (see [axioms.md](axioms.md)), one or a list, and can use axioms: `requires: provided.axiom.logged-in`.
 
 An active dimension shows up in three places:
 
 | | |
 |---|---|
-| `dimension.<id>` in the model | so pages can use `if` |
+| `provided.dimension.<id>` in the model | on and allowed, so pages can use `if` (`asked.dimension.<id>` is switched on by hand) |
 | the class `dim-<id>` on `<body>` | so css can show and hide whole layers |
-| `?dim=dev-code,dev-time` in the address | the ones switched on by hand, so a link keeps them; they replace those `model.yaml` starts with, and `dim=none` is none at all |
+| `?dim=dev-code,dev-slow` in the address | the ones switched on by hand, so a link keeps them; they replace those `model.yaml` starts with, and `dim=none` is none at all |
 
 ```yaml
 - if:
-  - dimension.partifunktionar:
+  - provided.dimension.partifunktionar:
     - a:
       - href: page:anmäl-kandidat
       - text: Anmäl kandidater
@@ -40,13 +40,46 @@ body.dim-partifunktionar .internal-note { display: block; }
 
 ## The panel
 
-The panel lists every dimension by group, with checkboxes for those that can be switched. A dimension the current page never asks about is greyed: no condition read `dimension.<id>` while the page was drawn (`dimension in (…)` counts), and no css rule has `.dim-<id>`. Switching it on changes nothing on that page. It is open while `panel_open` is true; the site decides where the button is:
+The panel is open while `ui.panel_open` is true; the site decides where the button is:
 
 ```yaml
 - button:
   - text: ⚙
-  - toggle: panel_open
+  - toggle: ui.panel_open
 ```
+
+It has sections that open one by one (which are open is kept in the browser). A closed section shows what is chosen in it after its title.
+
+| section | | after the title |
+|---|---|---|
+| Content | `dev-text`, `dev-variables`, `dev-code` (with the files changed under it) | the tools switched on |
+| Test person | log in as any test person, link to `meta/persons` | who is logged in |
+| Dimensions | the dimensions that are not dev, with checkboxes, link to `meta/dimensions` | those switched on |
+| Axioms | every axiom, true or false; shown, not chosen; link to `meta/axioms` | the true ones |
+| Structure | choose the structure, `dev-menu`, link to `meta/structures` | the structure |
+| Simulate | the point in time, `dev-slow` | the time when moved from now, and *Slow* |
+| The model | the model as a tree: change values, add new ones | |
+
+A dimension the current page never asks about is greyed: no condition read `provided.dimension.<id>` while the page was drawn (`provided.dimension in (…)` counts), and no css rule has `.dim-<id>`. Switching it on changes nothing on that page.
+
+The titles can be the site's own, in `model.yaml` under `config`:
+
+```yaml
+- panel:
+  - content: Hantera innehåll
+  - person: Testperson
+  - dimension: Dimension
+  - axiom: Axiom
+  - structure: Struktur
+  - simulate: Simulera
+  - time: Tidpunkt
+  - slow: Långsam
+  - model: Modellen
+```
+
+Test persons: each person's path through the current page is the `if` branches taken: persons with the same colour (frame and background) take the same path, persons without colour the same path as you, and a dotted frame means your path with other text (e.g. their own name). The hover text shows how a path differs: `+` true for them only, `−` true for you only.
+
+Point in time: a timeline, and the time to the minute. Axioms follow. *Now* goes back to now, and the time is no longer shown after the title or kept in the address.
 
 ## The dev dimensions
 
@@ -55,13 +88,9 @@ They are always there, also without `dimensions.yaml`. List them in it to give t
 | id | |
 |---|---|
 | `dev-text` | Click a text on the page to edit it. You edit the yaml text, `{path}` and all. Enter starts a new paragraph after it, Escape cancels. Text that comes from a component's variable is changed where the component is called. |
-| `dev-code` | The yaml of the page, in the panel right under the switch, applied as you type. For a meta file, go to its page: `meta/axioms` is `axioms.yaml`. Text that is not canonical is still applied, with a note; downloads are always canonical. The yaml is coloured, and the line with a problem is marked: red when it cannot be read, orange when it is not canonical. Enter starts the next entry (`- `), two spaces further in after a line ending in `:`; Shift+Enter is a plain new line. |
+| `dev-code` | The yaml of the page, in the panel right under the switch, and under it the files changed here, to save, download or undo, and upload of a file. The yaml is applied as you type. For a meta file, go to its page: `meta/axioms` is `axioms.yaml`. Text that is not canonical is still applied, with a note; downloads are always canonical. The yaml is coloured, and the line with a problem is marked: red when it cannot be read, orange when it is not canonical. Enter starts the next entry (`- `), two spaces further in after a line ending in `:`; Shift+Enter is a plain new line. |
 | `dev-variables` | Marks what the page is drawn from: `if` conditions on the elements they let through and every `{path}` in the text, and the switched off parts (`- _p:`) greyed and struck through. |
-| `dev-model` | The model as a tree. Change values, add new ones. |
-| `dev-persons` | Log in as any test person. Each person's path through the current page is the `if` branches taken: persons with the same colour (frame and background) take the same path, persons without colour the same path as you, and a dotted frame means your path with other text (e.g. their own name). The hover text shows how a path differs: `+` true for them only, `−` true for you only. |
-| `dev-time` | A timeline for the point in time the site is shown at. Axioms follow. |
 | `dev-menu` | Checkboxes in the menus to hide pages, and a download of the structure without them. Hidden pages are left out of menus and search. |
-| `dev-files` | The files that have changed here, to download or undo, and upload of a file. |
-| `dev-slow` | A slow connection, to see what waiting is like. Three sliders under the switch, in ms: *Not cached* (a file the first time, json, the first page; 1500), *Cached* (a page change where everything is already here; 0) and *Services* (1000). Also `slow: [ - fresh: 3000, - cached: 500, - services: 2000 ]` in `model.yaml`. |
+| `dev-slow` | A slow connection, to see what waiting is like. Three sliders under the switch, in ms: *Not cached* (a file the first time, json, the first page; 1500), *Cached* (a page change where everything is already here; 0) and *Services* (1000). Also `slow: [ - fresh: 3000, - cached: 500, - services: 2000 ]` under `ui` in `model.yaml`. |
 
-Changes made with the dev dimensions stay in the browser until they are downloaded (or, later, saved through the backend). `dev-files` shows what has changed.
+Changes made with the dev dimensions stay in the browser until they are downloaded (or, later, saved through the backend). `dev-code` shows what has changed.

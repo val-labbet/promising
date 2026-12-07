@@ -2,7 +2,7 @@
   - text: Kontrollera väljarens identitet och markera i röstlängden.
 - form:
   - call: folkbokföring
-  - to: röstmottagning
+  - to: site.röstmottagning
   - label:
     - for: röstmottagning-personnummer
     - text: Väljarens personnummer
@@ -10,7 +10,7 @@
     - id: röstmottagning-personnummer
     - name: personnummer
     - type: text
-    - value: '{röstmottagning.sent.personnummer}'
+    - value: '{site.röstmottagning.sent.personnummer}'
     - required: null
   - label:
     - for: röstmottagning-röstlängdsnr
@@ -49,12 +49,12 @@
   - button:
     - text: Bekräfta röstmottagning
 - if:
-  - röstmottagning.loading:
+  - site.röstmottagning.loading:
     - p:
       - text: Registrerar…
-  - röstmottagning.error:
+  - site.röstmottagning.error:
     - p:
-      - text: '{röstmottagning.error}'
-  - röstmottagning.result:
+      - text: '{site.röstmottagning.error}'
+  - site.röstmottagning.result:
     - p:
-      - text: Röst mottagen och registrerad för {röstmottagning.result.namn.komplett}.
+      - text: Röst mottagen och registrerad för {site.röstmottagning.result.namn.komplett}.

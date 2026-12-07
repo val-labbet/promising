@@ -1,35 +1,42 @@
 - model:
-  - site_name: Promising
-  - structure: default
-  - user_id: O
-  - dimension:
-    - V: Väljare
-  - time: null
-  - time_min: '2024-01-01T00:00:00'
-  - time_max: '2030-12-31T23:59:59'
-  - login_page: login
-  - shared_files:
-    - incidenter
-  - in_address:
-    - lokal
-    - valdistrikt
-    - myndighet
-  - val:
-    - '2024-06-09':
-      - eu: true
-    - '2025-05-18':
-      - st: true
-    - '2025-10-05':
-      - st: true
-    - '2026-09-13':
-      - rd: true
-      - rf: true
-      - kf: true
-    - '2029-05-20':
-      - st: true
-    - '2029-06-03':
-      - eu: true
-    - '2030-09-08':
-      - rd: true
-      - rf: true
-      - kf: true
+  - asked:
+    - structure: default
+    - user: O
+    - dimension:
+      - V: true
+  - config:
+    - site_name: Promising
+    - login_page: login
+    - time_min: '2024-01-01T00:00:00'
+    - time_max: '2030-12-31T23:59:59'
+    - shared_files:
+      - incidenter
+    - panel:
+      - content: Hantera innehåll
+      - person: Testperson
+      - dimension: Dimension
+      - axiom: Axiom
+      - structure: Struktur
+      - simulate: Simulera
+      - time: Tidpunkt
+      - slow: Långsam
+      - model: Modellen
+    - val:
+      - '2024-06-09':
+        - eu: true
+      - '2025-05-18':
+        - st: true
+      - '2025-10-05':
+        - st: true
+      - '2026-09-13':
+        - rd: true
+        - rf: true
+        - kf: true
+      - '2029-05-20':
+        - st: true
+      - '2029-06-03':
+        - eu: true
+      - '2030-09-08':
+        - rd: true
+        - rf: true
+        - kf: true

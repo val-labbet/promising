@@ -2,7 +2,7 @@
   - text: Registrera röster som inte hann behandlas i vallokalen under valdagen.
 - form:
   - call: folkbokföring
-  - to: efterreg-c
+  - to: site.efterreg-c
   - label:
     - for: efterreg-c-personnummer
     - text: Personnummer
@@ -10,7 +10,7 @@
     - id: efterreg-c-personnummer
     - name: personnummer
     - type: text
-    - value: '{efterreg-c.sent.personnummer}'
+    - value: '{site.efterreg-c.sent.personnummer}'
     - required: null
   - label:
     - for: efterreg-c-kommentar
@@ -21,12 +21,12 @@
   - button:
     - text: Registrera
 - if:
-  - efterreg-c.loading:
+  - site.efterreg-c.loading:
     - p:
       - text: Registrerar…
-  - efterreg-c.error:
+  - site.efterreg-c.error:
     - p:
-      - text: '{efterreg-c.error}'
-  - efterreg-c.result:
+      - text: '{site.efterreg-c.error}'
+  - site.efterreg-c.result:
     - p:
-      - text: Efterregistrering genomförd centralt för {efterreg-c.result.namn.komplett}.
+      - text: Efterregistrering genomförd centralt för {site.efterreg-c.result.namn.komplett}.
