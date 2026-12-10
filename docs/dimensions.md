@@ -1,6 +1,6 @@
 # Dimensions
 
-A dimension is a point of view, switched on and off by hand: which hat you look at a page with (*party official*, *easy to read*) and what you may do there, including the tools for building a site (`dev-*`). They live in `data/dimensions.yaml`.
+A dimension is a point of view, switched on and off by hand: which hat you look at a page with (*party official*, *easy to read*) and what you may do there, including the tools for building a site (`dev-*`). They live in `meta/dimensions.yaml`.
 
 What simply is true or false, like being logged in, is not a dimension but an [axiom](axioms.md).
 
@@ -104,7 +104,7 @@ They are always there, also without `dimensions.yaml`. List them in it to give t
 | id | |
 |---|---|
 | `dev-text` | Click a text on the page to edit it. You edit the yaml text, `{path}` and all. Enter starts a new paragraph after it, Escape cancels. Text that comes from a component's variable is changed where the component is called. |
-| `dev-code` | The yaml of the page, in the panel right under the switch, and under it the files changed here, to save, download or undo, and upload of a file. The yaml is applied as you type. For a meta file, go to its page: `meta/axioms` is `axioms.yaml`. Text that is not canonical is still applied, with a note; downloads are always canonical. The yaml is coloured, and the line with a problem is marked: red when it cannot be read, orange when it is not canonical. Enter starts the next entry (`- `), two spaces further in after a line ending in `:`; Shift+Enter is a plain new line. |
+| `dev-code` | The yaml of the page, in the panel right under the switch, and under it the files changed here, to save, download or undo, and upload of a file. The yaml is applied as you type. For a meta file, go to its page: `meta/axioms` is `meta/axioms.yaml`. Text that is not canonical is still applied, with a note; downloads are always canonical. The yaml is coloured, and the line with a problem is marked: red when it cannot be read, orange when it is not canonical. Enter starts the next entry (`- `), two spaces further in after a line ending in `:`; Shift+Enter is a plain new line. |
 | `dev-variables` | Marks what the page is drawn from: `if` conditions on the elements they let through and every `{path}` in the text, and the switched off parts (`- _p:`) greyed and struck through. |
 | `dev-menu` | Checkboxes in the menus to hide pages, and a download of the structure without them. Hidden pages are left out of menus and search. |
 | `dev-slow` | A slow connection, to see what waiting is like. Three sliders under the switch, in ms: *Not cached* (a file the first time, json, the first page; 1500), *Cached* (a page change where everything is already here; 0) and *Services* (1000). Also `slow: [ - fresh: 3000, - cached: 500, - services: 2000 ]` under `ui` in `model.yaml`. |

@@ -4,12 +4,13 @@
 The promising backend. Reached through system/api.php; this folder itself is
 closed to the web (.htaccess).
 
-It can only replace files that already exist under data_root, with text that
+It can only replace files that already exist in meta/, pages/ or data/ under
+site_root, with text that
 is correctly formatted: canonical yaml (the same rules as system/yaml.js) or
 json as PHP pretty prints it. Nothing else.
 
   GET  api.php?action=stat                  { files: { path: hash } }      for polling
-  GET  api.php?action=read&file=persons.yaml { file, hash, text }
+  GET  api.php?action=read&file=meta/persons.yaml { file, hash, text }
   GET  api.php?action=whoami                { name }                       needs a key
   GET  api.php?action=log                   { log: [{ time, name, file, bytes }] }   the latest
                                             saves, newest first; needs a key
@@ -34,8 +35,15 @@ header('X-Content-Type-Options: nosniff');
 $config = json_decode((string) @file_get_contents(__DIR__ . '/config.json'), true);
 if (!is_array($config)) fail(500, 'The backend has no config.json');
 
-$root = realpath(__DIR__ . '/' . ($config['data_root'] ?? '../site/data'));
-if ($root === false) fail(500, 'data_root does not exist');
+$root = realpath(__DIR__ . '/' . ($config['site_root'] ?? '../site'));
+if ($root === false) fail(500, 'site_root does not exist');
+
+// The folders of the site the backend reads and writes; nothing else in it
+const FOLDERS = ['meta', 'pages', 'data'];
+function inFolder(string $file): bool
+{
+    return in_array(explode('/', $file)[0], FOLDERS, true);
+}
 
 $action = $_GET['action'] ?? '';
 
@@ -97,12 +105,13 @@ function who(array $config): string
     fail(403, 'Wrong or missing key');
 }
 
-// A .yaml or .json file that exists under root, or 404
+// A .yaml or .json file that exists in one of the folders, or 404
 function existing(string $root, string $file): string
 {
     if (!preg_match('/\.(ya?ml|json)$/', $file) || str_contains($file, "\0")) fail(404, 'Only existing .yaml and .json files');
+    if (!inFolder($file)) fail(404, 'Only files in ' . implode('/, ', FOLDERS) . '/');
     $path = realpath($root . '/' . $file);
-    if ($path === false || !is_file($path) || !str_starts_with($path, $root . DIRECTORY_SEPARATOR)) fail(404, 'No such file: ' . $file);
+    if ($path === false || !is_file($path) || !str_starts_with($path, $root . DIRECTORY_SEPARATOR) || !inFolder(relative($root, $path))) fail(404, 'No such file: ' . $file);
     return $path;
 }
 
@@ -117,7 +126,7 @@ function hashes(string $root): array
     $all = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
     foreach ($all as $file) {
         $path = $file->getPathname();
-        if (preg_match('/\.(ya?ml|json)$/', $path) && !str_contains(relative($root, $path), '/.')) {
+        if (preg_match('/\.(ya?ml|json)$/', $path) && !str_contains(relative($root, $path), '/.') && inFolder(relative($root, $path))) {
             $files[relative($root, $path)] = sha1_file($path);
         }
     }

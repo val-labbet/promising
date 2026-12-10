@@ -6,6 +6,6 @@
         }
     ],
     "max_bytes": 200000,
-    "data_root": "../site/data",
+    "site_root": "../site",
     "log": "log.txt"
 }

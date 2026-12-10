@@ -71,6 +71,6 @@ Pretend services, called from forms with call: (docs/services.md):
     keep: (data, person, error) => ({ ...data, personnummer: person ? person.personnummer : error ? data.personnummer : '' }),
   });
 
-  Promising.start({ data: 'data/', root: '#app', backend: '../system/api.php' });
+  Promising.start({ root: '#app', backend: '../system/api.php' });
 
 })();

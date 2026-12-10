@@ -4,7 +4,7 @@ Core: loads a site, keeps the model and draws it.
 
   Promising.derive(model => …)      add values computed before every render
   Promising.drawn(() => …)          run after every draw (the dev dimensions use it)
-  Promising.start({ data, root, backend, every })   load data/, read the address, draw;
+  Promising.start({ site, root, backend, every })   load meta/ and pages/, read the address, draw;
                                     backend: the address of api.php, polled every ms
   Promising.set(path, value)        the one way to change the model, then draw again
   Promising.draw()                  draw the model into root
@@ -14,11 +14,13 @@ Core: loads a site, keeps the model and draws it.
   Promising.visit(state)            go there, as a saved link does
   Promising.submit({ to, go, store, call, data })   what a form does when sent
 
-  Promising.files                   every loaded file, by path: 'axioms.yaml', 'page/start.yaml'
+  Promising.files                   every loaded file, by its path in the site: 'meta/axioms.yaml',
+                                    'pages/start.yaml', 'data/incidenter.yaml'
   Promising.page(name)              the nodes of a page
   Promising.local(name)             what a page defines for itself: { components, axioms, content }
   Promising.draw_page(name, model)  a page's content as dom, with its own components
-  Promising.file(page)              the file behind it: 'page/start.yaml', or 'axioms.yaml' for meta/axioms
+  Promising.file(page)              the file behind it: 'pages/start.yaml', 'meta/axioms.yaml' for meta/axioms
+  Promising.meta(name)              a meta file's path: 'meta/axioms.yaml'
   Promising.replace(path, data)     use new contents for a file, e.g. from the code editor
   Promising.revert(paths)           load files again, forgetting the changes
   Promising.changed()               the files that differ from what was loaded
@@ -69,10 +71,11 @@ window.Promising ||= {};
 
   // ── Loading ─────────────────────────────────────────────────────────────────
 
-  // A file in data/, parsed. What was loaded is remembered so changes can be found.
+  // A file of the site, parsed: meta/ the meta files, pages/ the pages, data/ the data.
+  // What was loaded is remembered so changes can be found.
   P.load = async path => {
     try {
-      P.files[path] = await H.request(P.data + path, { bust: true });
+      P.files[path] = await H.request(P.site + path, { bust: true });
       // At the start the first page waits once for everything (prepare)
       if (P.model?.asked?.page) await P.lag('fresh');
     } catch (error) {
@@ -84,11 +87,15 @@ window.Promising ||= {};
   };
 
   const text = data => data === null || data === undefined ? null : P.yaml.dump(data);
+  P.META = META;
+  P.meta = name => `meta/${name}.yaml`;
   // The file behind a page. meta/<name> is the meta file itself, drawn as a page.
   P.file = page => {
     const meta = String(page).match(/^meta\/(.+)$/);
-    return meta && META.includes(meta[1]) ? meta[1] + '.yaml' : `page/${page}.yaml`;
+    return meta && META.includes(meta[1]) ? P.meta(meta[1]) : `pages/${page}.yaml`;
   };
+  // A data file: data/vallokaler.json
+  P.data_file = name => 'data/' + name;
 
   // Pages made by the system, e.g. meta/pages
   P.system_pages = {};
@@ -104,20 +111,20 @@ window.Promising ||= {};
 
   P.replace = (path, data) => {
     P.files[path] = data;
-    if (path === 'model.yaml') fromFile();
-    if (META.includes(path.replace(/\.yaml$/, ''))) apply();
+    if (path === P.meta('model')) fromFile();
+    if (META.some(name => path === P.meta(name))) apply();
     P.draw();
   };
 
   // Load files again as they are on the server, forgetting changes made here
   P.revert = async paths => {
     await Promise.all(paths.map(P.load));
-    if (paths.includes('model.yaml')) fromFile();
+    if (paths.includes(P.meta('model'))) fromFile();
     apply();
     P.draw();
   };
 
-  const modelFile = () => P.records.all(P.files['model.yaml'], 'model')[0] || {};
+  const modelFile = () => P.records.all(P.files[P.meta('model')], 'model')[0] || {};
 
   // What asked is before the address says anything: model.yaml's asked
   const startAsked = () => ({ page: null, user: null, structure: 'default', time: null, dimension: {},
@@ -166,7 +173,7 @@ window.Promising ||= {};
   // Make the meta files into the objects the system works with
   function apply ()
   {
-    const file = name => P.files[name + '.yaml'];
+    const file = name => P.files[P.meta(name)];
     P.structures = Object.fromEntries(P.records.all(included(file('structures')), 'structure', ['structure']).map(s => [s.id, s.structure || []]));
     P.persons = P.records.all(file('persons'), 'person');
     P.components = {};
@@ -179,21 +186,22 @@ window.Promising ||= {};
     P.dimensions.read(file('dimensions'));
   }
 
-  P.start = async ({ data = 'data/', root: target = '#app', backend = null, every = 5000 } = {}) => {
-    P.data = data;
+  // site: the folder with meta/, pages/ and data/, from the page (index.html)
+  P.start = async ({ site = '', root: target = '#app', backend = null, every = 5000 } = {}) => {
+    P.site = site && !site.endsWith('/') ? site + '/' : site;
     P.root = root = target;
     // Until the first page is ready
     H.mount(root, H.el('div', { class: 'promising-progress promising-starting', role: 'progressbar', 'aria-label': 'Loading' }));
     document.addEventListener('click', clicked, true);
 
-    await Promise.all(META.map(name => P.load(name + '.yaml')));
+    await Promise.all(META.map(name => P.load(P.meta(name))));
     P.model = { asked: startAsked(), config: {}, provided: {}, ui: { menu_open: false, panel_open: false }, site: {} };
     fromFile();
     apply();
     readAddress();
 
     // Files with entries everyone adds to, e.g. from forms with store:
-    await Promise.all((P.model.config.shared_files || []).map(name => P.load(name + '.yaml')));
+    await Promise.all((P.model.config.shared_files || []).map(name => P.load(P.data_file(name + '.yaml'))));
 
     // Load every page in the structure now, so search has something to search
     await Promise.all(P.pages_in(P.structure()).concat(P.model.config.login_page).map(loadPage));
@@ -407,7 +415,7 @@ window.Promising ||= {};
     // Where the login page should go afterwards: the page that asked for it, the page it was opened from, or the start page
     p.return_page = [a.page, p.previous_page].find(page => page && page !== m.config.login_page) ?? p.start_page;
     // shared.<name>: the entries in a shared file, as objects
-    p.shared = Object.fromEntries((m.config.shared_files || []).map(name => [name, P.records.all(P.files[name + '.yaml'], 'entry')]));
+    p.shared = Object.fromEntries((m.config.shared_files || []).map(name => [name, P.records.all(P.files[P.data_file(name + '.yaml')], 'entry')]));
     for (const fn of derivers) fn(m);
     // Dimensions twice: axioms may read dimensions, and a dimension's requires may read axioms
     P.dimensions.evaluate(m);
@@ -434,11 +442,11 @@ window.Promising ||= {};
 
   // A page can define components and axioms for itself, written as in components.yaml and
   // axioms.yaml, at its top level. They are not drawn; the rest of the page is its content.
-  // Only pages in page/: meta/axioms is axioms.yaml itself, drawn record by record.
+  // Only pages in pages/: meta/axioms is axioms.yaml itself, drawn record by record.
   const locals = new WeakMap();
   P.local = name => {
     const nodes = P.page(name);
-    if (!Array.isArray(nodes) || !P.file(name).startsWith('page/')) return null;
+    if (!Array.isArray(nodes) || !P.file(name).startsWith('pages/')) return null;
     if (!locals.has(nodes)) {
       const kind = n => P.render.entry(n)[0];
       const components = {};

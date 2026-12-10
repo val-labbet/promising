@@ -1,24 +1,33 @@
 # A site
 
-A site is a folder with an `index.html`, a `site.js`, css and a `data/` folder.
+A site is a folder with an `index.html`, a `site.js`, css and three folders: `meta/` (the files that describe the site), `pages/` and `data/`.
 
 ```
 index.html      loads system/*.js and site.js
 site.js         what is special about this site, then Promising.start()
 site.css        the look
-data/
+meta/
   model.yaml        start values
   structures.yaml   menus
   components.yaml   reusable pieces and the layout
   persons.yaml      test persons
   axioms.yaml       true or false about the model, see axioms.md
   dimensions.yaml   roles and layers, see dimensions.md
-  page/*.yaml       pages
+  links.yaml        saved links, see meta.md
+pages/
+  *.yaml            pages
+data/
+  *.json            lists, e.g. vallokaler.json, for in: in find, search and group
+  *.yaml            shared files, see backend.md
+dim/
+  *.css             css of a dimension, see dimensions.md
 ```
+
+The page `meta/axioms` is the file `meta/axioms.yaml`, the page `start` is `pages/start.yaml`. A data file is named without its folder: `in: vallokaler.json`.
 
 ## Names
 
-The site's own names are Swedish, spelt as they are, with words joined by `-`: the page `rösta-från-utlandet` is the file `page/rösta-från-utlandet.yaml` and `?page=rösta-från-utlandet` in the address. The same goes for ids (`brevröstning-aktivt`), person fields (`provided.user.rösträtt.kf`), keys in `site` (`site.anmälan`) and values `site.js` adds to the model (`provided.fokus-val-datum`, read in js as `model.provided['fokus-val-datum']`). A key that starts with `_` is switched off (see [yaml.md](yaml.md)), so `_` is not used in names.
+The site's own names are Swedish, spelt as they are, with words joined by `-`: the page `rösta-från-utlandet` is the file `pages/rösta-från-utlandet.yaml` and `?page=rösta-från-utlandet` in the address. The same goes for ids (`brevröstning-aktivt`), person fields (`provided.user.rösträtt.kf`), keys in `site` (`site.anmälan`) and values `site.js` adds to the model (`provided.fokus-val-datum`, read in js as `model.provided['fokus-val-datum']`). A key that starts with `_` is switched off (see [yaml.md](yaml.md)), so `_` is not used in names.
 
 The system's own keys stay English, with `_`: `asked.user`, `ui.menu_open`, `config.login_page` …
 
@@ -30,7 +39,7 @@ Promising.derive(model => {
   model.provided.greeting = user ? `Hej ${user.namn.fnamn}` : 'Hej';
 });
 
-Promising.start({ data: 'data/', root: '#app', backend: '../system/api.php' });
+Promising.start({ root: '#app', backend: '../system/api.php' });
 ```
 
 `derive` runs on every change, before the axioms. Use it for values computed from other values. `Promising.axioms.type()` adds axiom types of your own.
@@ -133,7 +142,7 @@ Change the model only with `Promising.set(path, value)`.
 
 ## The meta files
 
-They use the same one-key entries as pages, so the system can both read them and show them as pages: `?page=meta/persons` is `persons.yaml`, see [meta.md](meta.md).
+They use the same one-key entries as pages, so the system can both read them and show them as pages: `?page=meta/persons` is `meta/persons.yaml`, see [meta.md](meta.md).
 
 ```yaml
 # model.yaml

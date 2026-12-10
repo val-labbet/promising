@@ -31,7 +31,6 @@ window.Promising ||= {};
 
   const P = Promising;
   const on = id => !!P.model.provided?.dimension?.[id];
-  const META = ['model', 'structures', 'components', 'persons', 'axioms', 'dimensions', 'links'].map(n => n + '.yaml');
 
   let panel = null;
   let inside = null;
@@ -456,7 +455,8 @@ window.Promising ||= {};
       onchange: async () => {
         const file = upload.files[0];
         if (!file) return;
-        const path = META.includes(file.name) ? file.name : `page/${file.name.replace(/\.ya?ml$/, '')}.yaml`;
+        const name = file.name.replace(/\.ya?ml$/, '');
+        const path = P.META.includes(name) ? P.meta(name) : `pages/${name}.yaml`;
         const text = await file.text();
         try {
           const data = P.yaml.load(text);

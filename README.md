@@ -28,7 +28,7 @@ To save changes, add a key from `private/config.json` once: `site/?key=…` (see
 
 ## A page
 
-`site/data/page/start.yaml`:
+`site/pages/start.yaml`:
 
 ```yaml
 - p:
@@ -47,14 +47,15 @@ The h1 comes from the page's title in the structure, the link's title and icon t
 ```
 site/index.html           loads system/*.js, then site.js
 site/site.js              adds election values to the model, calls Promising.start()
-site/data/model.yaml      start values for the model
-site/data/structures.yaml the menus: which pages, in what order, titles, icons, colours
-site/data/components.yaml reusable pieces, including the layout around every page
-site/data/persons.yaml    test persons to log in as
-site/data/axioms.yaml     statements that are true or false, e.g. "postal voting is open"
-site/data/dimensions.yaml points of view that are switched on and off
-site/data/links.yaml      saved states: links to a page as a person, at a time
-site/data/page/*.yaml     one file per page
+site/meta/model.yaml      start values for the model
+site/meta/structures.yaml the menus: which pages, in what order, titles, icons, colours
+site/meta/components.yaml reusable pieces, including the layout around every page
+site/meta/persons.yaml    test persons to log in as
+site/meta/axioms.yaml     statements that are true or false, e.g. "postal voting is open"
+site/meta/dimensions.yaml points of view that are switched on and off
+site/meta/links.yaml      saved states: links to a page as a person, at a time
+site/pages/*.yaml         one file per page
+site/data/                the site's data: vallokaler.json, shared files like incidenter.yaml
 ```
 
 Every change goes through `Promising.set(path, value)`, which works out the axioms and dimensions again and redraws the page from the model.

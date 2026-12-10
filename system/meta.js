@@ -55,7 +55,7 @@ Promising.builtins ||= {};
   function duplicate (kind, id)
   {
     const file = { person: 'persons', axiom: 'axioms', dimension: 'dimensions', component: 'components', structure: 'structures', link: 'links' }[kind];
-    const all = P.records.all(P.files[file + '.yaml'], kind).map(r => String(r.id));
+    const all = P.records.all(P.files[P.meta(file)], kind).map(r => String(r.id));
     return all.filter(x => x === String(id)).length > 1;
   }
 
@@ -280,11 +280,11 @@ Promising.builtins ||= {};
     },
   }, text);
 
-  const links = () => P.records.all(P.files['links.yaml'], 'link');
+  const links = () => P.records.all(P.files[P.meta('links')], 'link');
 
   // Where the site is now, as a new link last in links.yaml; saved at once with a key
   P.keep = async title => {
-    const path = 'links.yaml';
+    const path = P.meta('links');
     const id = Date.now().toString(36);
     const entry = { link: P.records.write({ id, title: title || id, ...P.state() }) };
     P.replace(path, [...(Array.isArray(P.files[path]) ? P.files[path] : []), entry]);
@@ -300,8 +300,8 @@ Promising.builtins ||= {};
 
   B['local-records'] = (vars, model) => {
     const kind = vars.kind;
-    const pages = Object.keys(P.files).filter(path => path.startsWith('page/')).map(path => path.slice(5, -5)).sort();
-    const global = P.records.all(P.files[kind + 's.yaml'], kind).map(r => String(r.id));
+    const pages = Object.keys(P.files).filter(path => path.startsWith('pages/')).map(path => path.slice(6, -5)).sort();
+    const global = P.records.all(P.files[P.meta(kind + 's')], kind).map(r => String(r.id));
     const sections = pages.map(page => {
       const own = (P.page(page) || []).filter(n => P.render.entry(n)[0] === kind && Array.isArray(n[kind]));
       if (!own.length) return null;
@@ -364,11 +364,11 @@ Promising.builtins ||= {};
   const row = (name, ...content) => [H.el('dt', name), H.el('dd', content)];
   const hint = text => H.el('p', { class: 'promising-hint' }, text);
 
-  // The page that shows a file: page/x.yaml is x, axioms.yaml is meta/axioms
+  // The page that shows a file: pages/x.yaml is x, meta/axioms.yaml is meta/axioms
   function fileLink (path)
   {
-    const meta = 'meta/' + path.replace(/\.yaml$/, '');
-    const page = path.match(/^page\/(.+)\.yaml$/)?.[1] ?? (P.file(meta) === path ? meta : null);
+    const meta = path.replace(/\.yaml$/, '');
+    const page = path.match(/^pages\/(.+)\.yaml$/)?.[1] ?? (P.file(meta) === path ? meta : null);
     return page ? H.el('a', { href: P.router.url(page), 'data-page': page }, path) : H.el('code', path);
   }
 

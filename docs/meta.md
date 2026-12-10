@@ -1,6 +1,6 @@
 # The meta level
 
-The meta files are pages too. `?page=meta/axioms` draws `axioms.yaml` itself: the file is a list of `- axiom:` entries, and `axiom` is a builtin that draws one axiom. The same file is read into the model. One source, two uses.
+The meta files are pages too. `?page=meta/axioms` draws `meta/axioms.yaml` itself: the file is a list of `- axiom:` entries, and `axiom` is a builtin that draws one axiom. The same file is read into the model. One source, two uses.
 
 | Page | File | Each entry shows |
 |---|---|---|

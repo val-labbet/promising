@@ -163,7 +163,7 @@ Promising.backend = (() => {
   // The file is read fresh first, so entries from others are kept; a clash is tried again.
   async function store (name, data)
   {
-    const path = name.endsWith('.yaml') ? name : name + '.yaml';
+    const path = P.data_file(name.endsWith('.yaml') ? name : name + '.yaml');
     const entry = { entry: P.records.write({ id: Date.now().toString(36), user: P.model.asked.user, time: P.model.provided.time, ...data }) };
 
     if (!state().available || !state().name) {

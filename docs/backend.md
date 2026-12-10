@@ -13,7 +13,7 @@ private/log.txt         who saved what, and when
 
 ```js
 // site.js
-Promising.start({ data: 'data/', root: '#app', backend: '../system/api.php' });
+Promising.start({ root: '#app', backend: '../system/api.php' });
 ```
 
 ## Config
@@ -25,12 +25,12 @@ Promising.start({ data: 'data/', root: '#app', backend: '../system/api.php' });
         { "name": "anna", "key": "another one" }
     ],
     "max_bytes": 200000,
-    "data_root": "../site/data",
+    "site_root": "../site",
     "log": "log.txt"
 }
 ```
 
-Make a key with `php -r 'echo bin2hex(random_bytes(16));'`. A key shorter than 16 characters is never accepted. `data_root` is relative to `private/`. `private/config.example.json` is a starting point.
+Make a key with `php -r 'echo bin2hex(random_bytes(16));'`. A key shorter than 16 characters is never accepted. `site_root` is relative to `private/`; only its folders `meta/`, `pages/` and `data/` are read and written. `private/config.example.json` is a starting point.
 
 ## Keys
 
@@ -52,7 +52,7 @@ The key is kept for the tab (sessionStorage) and removed from the address, so li
 
 It only replaces a file that
 
-- already exists under `data_root` (nothing new, nothing outside it),
+- already exists in `meta/`, `pages/` or `data/` under `site_root` (nothing new, nothing outside them),
 - is `.yaml` or `.json`,
 - stays within `max_bytes`,
 - is correctly formatted: canonical yaml (exactly what `Promising.yaml.dump` writes, see [yaml.md](yaml.md)) or json as PHP pretty prints it,
