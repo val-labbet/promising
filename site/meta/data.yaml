@@ -4,6 +4,7 @@
   - about: En vallokal för varje valdistrikt, där man röstar på valdagen.
   - file: vallokaler.json
   - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
+  - name: LOKAL
   - point: LATITUD, LONGITUD
 - source:
   - id: röstningslokaler
@@ -11,6 +12,7 @@
   - about: Lokaler för förtidsröstning, med öppettider dag för dag.
   - file: röstningslokaler.json
   - key: LÄNSKOD, KOMMUNKOD, LOKAL, GATUADRESS
+  - name: LOKAL
   - point: LATITUD, LONGITUD
 - source:
   - id: utlandsmyndigheter
@@ -18,6 +20,7 @@
   - about: Ambassader och konsulat där man kan rösta från utlandet. E-postadresserna är testadresser.
   - file: utlmynd.json
   - key: LANDKOD, NAMN
+  - name: NAMN
 - source:
   - id: incidenter
   - title: Incidenter
@@ -34,6 +37,7 @@
   - about: Sverige som en yta.
   - file: geo/rike.geojson
   - key: Rike
+  - name: Rike
   - area: true
 - source:
   - id: län
@@ -41,6 +45,7 @@
   - about: '21 län.'
   - file: geo/län.geojson
   - key: Länskod
+  - name: Län
   - area: true
 - source:
   - id: regioner
@@ -48,6 +53,7 @@
   - about: '20 regioner; Gotland är en kommun med regionens uppgifter.'
   - file: geo/regioner.geojson
   - key: Regionkod
+  - name: Region
   - area: true
 - source:
   - id: riksdagsvalkretsar
@@ -55,6 +61,7 @@
   - about: '29 valkretsar i riksdagsvalet.'
   - file: geo/riksdagsvalkretsar.geojson
   - key: Riksdagsvalkretskod
+  - name: Riksdagsvalkrets
   - area: true
 - source:
   - id: kommuner
@@ -62,6 +69,7 @@
   - about: '290 kommuner. Kommunvalkretsar säger hur många valkretsar kommunen har, 0 om den inte är indelad.'
   - file: geo/kommuner.geojson
   - key: Kommunkod
+  - name: Kommun
   - area: true
 - source:
   - id: regionvalkretsar
@@ -69,6 +77,7 @@
   - about: Bara de regioner som är indelade i valkretsar.
   - file: geo/regionvalkretsar.geojson
   - key: Regionvalkretskod
+  - name: Regionvalkrets
   - area: true
 - source:
   - id: kommunvalkretsar
@@ -76,6 +85,7 @@
   - about: Bara de kommuner som är indelade i valkretsar.
   - file: geo/kommunvalkretsar.geojson
   - key: Kommunvalkretskod
+  - name: Kommunvalkrets
   - area: true
 - source:
   - id: valdistrikt
@@ -83,4 +93,5 @@
   - about: '6312 valdistrikt, en fil per kommun.'
   - file: geo/valdistrikt/{Kommunkod}.geojson
   - key: Valdistriktskod
+  - name: Valdistriktsnamn
   - area: true

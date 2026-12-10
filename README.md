@@ -71,9 +71,10 @@ The ⚙ in the foot opens the panel. There you edit text and yaml in place, see 
 - [docs/dimensions.md](docs/dimensions.md): roles, layers and the dev tools
 - [docs/meta.md](docs/meta.md): the meta files as pages you can browse and edit
 - [docs/data.md](docs/data.md): the data the site has, in meta/data.yaml
+- [docs/map.md](docs/map.md): a map of areas to go into, and points
 - [docs/backend.md](docs/backend.md): saving, keys, working together, shared files
 - [docs/services.md](docs/services.md): pretend services in site.js, called from forms
 
 ## Libraries
 
-`system/lib/hetmule.js` is a copy of `val-labbet/hetmule`. Change it there, with tests, and copy it in again. `system/lib/js-yaml.min.js` is js-yaml 4.1.0.
+`system/lib/hetmule.js` is a copy of `val-labbet/hetmule`. Change it there, with tests, and copy it in again. `system/lib/js-yaml.min.js` is js-yaml 4.1.0. `system/lib/leaflet/` is Leaflet 2.0.0-beta.6 (`leaflet-global.js`, `leaflet.css` and its licence from the npm package), used by the map.

@@ -1,0 +1,9 @@
+- p:
+  - text: Klicka på ett område för att gå in i det. Dra för att flytta kartan och scrolla för att zooma.
+- map:
+  - at: asked.karta
+  - layers: län, kommuner, kommunvalkretsar, valdistrikt
+  - points: vallokaler
+  - all: Sverige
+  - search: Sök område
+  - fullscreen: true

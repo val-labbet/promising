@@ -25,7 +25,8 @@
 | `title`, `about` | shown on `meta/data` |
 | `file` | the file in `data/` |
 | `key` | the fields that tell one item from another; `find` uses it when it has no `key:` of its own |
-| `point` | the fields with latitude and longitude, for a map |
+| `name` | the field that is an item's name, e.g. on a map |
+| `point` | the fields with latitude and longitude, for a map ([map.md](map.md)) |
 | `area` | the file is GeoJSON with areas, for a map; a file named with `{…}` is one file per value: `geo/valdistrikt/{Kommunkod}.geojson`. The map layers are made by `../valgeografi` |
 | `shared` | a file everyone adds entries to, see [backend.md](backend.md) |
 | `service` | a function in `site.js`, see [services.md](services.md) |

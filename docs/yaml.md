@@ -305,6 +305,7 @@ Written in js, used like components.
 | `- page: []` | the current page, with its title as h1 if it has none |
 | `- menu:` `- structure: default` `- root: väljare` | the pages of a structure as nested lists; both entries optional |
 | `- search-field:` `- in: structure:väljare` `- placeholder: Sök…` | a field that filters while you type, see below; also `- search:` unless the site has a component with that name |
+| `- map:` `- layers: län, kommuner` `- points: vallokaler` | a map of areas to go into, on a background map (Leaflet), see [map.md](map.md) |
 | `- person:`, `- axiom:`, `- structure:` … | a record from a meta file, see [meta.md](meta.md) |
 
 ## Search

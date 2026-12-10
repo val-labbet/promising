@@ -923,3 +923,194 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
 .meta-table .meta-whole {
   opacity: 0.45;
 }
+
+
+/* ── The map (map.js, with Leaflet) ────────────────────────────────────── */
+
+.promising-map {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 1rem 0;
+}
+
+.promising-map-top {
+  position: relative;
+  z-index: 1000;
+}
+
+.promising-map-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.promising-map-trail {
+  flex: 1 1 auto;
+}
+
+.promising-map-trail button,
+.promising-map-found button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent, #0055a5);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+
+.promising-map-search {
+  flex: 0 1 16rem;
+  font: inherit;
+  padding: 0.25rem 0.5rem;
+}
+
+.promising-map-full {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* What the search found lies over the map, below the field */
+.promising-map-found {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  width: min(22rem, 100%);
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+}
+
+.promising-map-found:empty {
+  display: none;
+}
+
+.promising-map-found li {
+  padding: 0.3rem 0.6rem;
+  border-bottom: 1px solid #eee;
+}
+
+.promising-map-found small {
+  color: #666;
+}
+
+.promising-map-found .promising-map-outside {
+  opacity: 0.5;
+}
+
+.promising-map-frame {
+  height: var(--promising-map-height, 60vh);
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.promising-map-area:hover {
+  fill-opacity: 0.45;
+}
+
+.promising-map-shaded:hover {
+  fill-opacity: 0.18;
+}
+
+.promising-map-names {
+  display: flex;
+  flex-direction: column;
+}
+
+.promising-map-cluster {
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #c0392b;
+  color: #fff;
+  font: 600 11px/1 system-ui, sans-serif;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+
+.promising-map-cluster.promising-map-out {
+  background: #6b7280;
+  opacity: 0.6;
+}
+
+.promising-map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.promising-map-info {
+  margin: 0;
+  color: #555;
+}
+
+.promising-map-toggles {
+  display: flex;
+  gap: 1rem;
+}
+
+/* Full screen: the map from edge to edge, the rest on top of it */
+.promising-fullscreen:fullscreen .promising-map {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  margin: 0;
+  background: #fff;
+}
+
+.promising-fullscreen:fullscreen .promising-map-frame {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.promising-fullscreen:fullscreen .promising-map-top {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  right: 0.6rem;
+  pointer-events: none;
+}
+
+.promising-fullscreen:fullscreen .promising-map-bar > *,
+.promising-fullscreen:fullscreen .promising-map-found {
+  pointer-events: auto;
+}
+
+.promising-fullscreen:fullscreen .promising-map-trail,
+.promising-fullscreen:fullscreen .promising-map-foot {
+  flex: 0 1 auto;
+  padding: 0.35rem 0.7rem;
+  background: rgb(255 255 255 / 0.92);
+  border-radius: 4px;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.25);
+}
+
+.promising-fullscreen:fullscreen .promising-map-bar {
+  justify-content: space-between;
+}
+
+.promising-fullscreen:fullscreen .promising-map-search,
+.promising-fullscreen:fullscreen .promising-map-full {
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.25);
+}
+
+.promising-fullscreen:fullscreen .promising-map-foot {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  z-index: 1000;
+}
