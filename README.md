@@ -77,4 +77,4 @@ The ⚙ in the foot opens the panel. There you edit text and yaml in place, see 
 
 ## Libraries
 
-`system/lib/hetmule.js` is a copy of `val-labbet/hetmule`. Change it there, with tests, and copy it in again. `system/lib/js-yaml.min.js` is js-yaml 4.1.0. `system/lib/leaflet/` is Leaflet 2.0.0-beta.6 (`leaflet-global.js`, `leaflet.css` and its licence from the npm package), used by the map.
+`system/lib/hetmule.js` is a copy of `val-labbet/hetmule`. Change it there, with tests, and copy it in again. `system/lib/js-yaml.min.js` is js-yaml 4.1.0. `system/lib/leaflet/` is Leaflet 2.0.0-beta.6 (`leaflet-global.js`, `leaflet.css` and its licence from the npm package), used by the map; the last line of `leaflet-global.js`, which points to a source map that is not here, is taken away.

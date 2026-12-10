@@ -1069,9 +1069,10 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   background: #fff;
 }
 
+/* Leaflet makes the frame position: relative, so it fills the map as the one thing in its flow */
 .promising-fullscreen:fullscreen .promising-map-frame {
-  position: absolute;
-  inset: 0;
+  flex: 1 1 auto;
+  min-height: 0;
   height: auto;
   border: 0;
   border-radius: 0;
