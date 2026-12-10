@@ -1,6 +1,5 @@
 - find:
-  - in: utlmynd.json
-  - key: LANDKOD, NAMN
+  - in: utlandsmyndigheter
   - value: '{asked.myndighet}'
   - as: utlandsmyndighet
   - h1:

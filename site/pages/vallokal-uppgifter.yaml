@@ -1,6 +1,5 @@
 - find:
-  - in: vallokaler.json
-  - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
+  - in: vallokaler
   - value: '{asked.valdistrikt}'
   - as: vallokal
   - h1:

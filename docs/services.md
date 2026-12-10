@@ -11,9 +11,9 @@ Promising.service('folkbokföring', ({ personnummer = '' }) => {
 }, { about: 'Folkbokföringen', delay: 500 });
 ```
 
-The function gets the form's fields and the model, and returns the answer, or a promise of it. What it throws is the error. `about` is shown on `meta/services`; `delay` is how long it pretends to take, 300–800 ms when left out.
+The function gets the form's fields and the model, and returns the answer, or a promise of it. What it throws is the error. `about` is shown on `meta/data`; `delay` is how long it pretends to take, 300–800 ms when left out.
 
-`keep(data, result, error)` decides what of the sent fields is kept, in `<to>.sent` and on `meta/services`. The function itself gets what was typed, but nothing else ever sees it. The site uses it so that only test persons' numbers are ever kept: a real personnummer is swapped for the test person's.
+`keep(data, result, error)` decides what of the sent fields is kept, in `<to>.sent` and on `meta/data`. The function itself gets what was typed, but nothing else ever sees it. The site uses it so that only test persons' numbers are ever kept: a real personnummer is swapped for the test person's.
 
 ```js
 Promising.service('folkbokföring', lookup, {
@@ -60,6 +60,6 @@ With `go`, the page changes once the answer has come.
 
 The page is drawn again when the answer comes, so a field that should keep what was typed takes it from `sent`: `- value: '{folkbokförd.sent.personnummer}'`.
 
-## meta/services
+## meta/data
 
-Every service, what it is about, and its latest calls: when, what was sent and what came back.
+Describe the service in `meta/data.yaml` with `service: true` (see [data.md](data.md)). `meta/data` shows what it is about, the pages that call it and its latest calls: when, what was sent and what came back.

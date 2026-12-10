@@ -1,7 +1,7 @@
 - p:
   - text: Röstningslokaler för förtidsröstning, per län och kommun.
 - funneling-table:
-  - in: röstningslokaler.json
+  - in: röstningslokaler
   - by: LÄN, KOMMUN
   - name: LOKAL
   - key: LÄNSKOD, KOMMUNKOD, LOKAL, GATUADRESS
@@ -17,7 +17,7 @@
 - h2:
   - text: Hitta en röstningslokal
 - search-field:
-  - in: röstningslokaler.json
+  - in: röstningslokaler
   - fields:
     - LOKAL
     - GATUADRESS

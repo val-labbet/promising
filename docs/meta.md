@@ -12,7 +12,7 @@ The meta files are pages too. `?page=meta/axioms` draws `meta/axioms.yaml` itsel
 | `meta/dimensions` | `dimensions.yaml` | a switch, and the css class |
 | `meta/model` | `model.yaml` | the start values |
 | `meta/links` | `links.yaml` | a saved state, with a link that goes there |
-| `meta/services` | | the services in `site.js`, with their latest calls, see [services.md](services.md) |
+| `meta/data` | `data.yaml` | a source of data: its file and rows, key, whether it can be saved, the pages that use it; a service with its latest calls, see [data.md](data.md) |
 
 Every record has an `id`. It is shown on the record and used as its html id (`axiom-brevröstning-aktivt`), and a record without one, or with an id used twice, is marked in red.
 

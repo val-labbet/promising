@@ -49,7 +49,7 @@ $action = $_GET['action'] ?? '';
 
 switch ($action) {
     case 'stat':
-        respond(['files' => hashes($root)]);
+        respond(['files' => hashes($root, (int) ($config['max_bytes'] ?? 200000))]);
 
     case 'read':
         $path = existing($root, (string) ($_GET['file'] ?? ''));
@@ -120,13 +120,14 @@ function relative(string $root, string $path): string
     return str_replace(DIRECTORY_SEPARATOR, '/', substr($path, strlen($root) + 1));
 }
 
-function hashes(string $root): array
+// The files that can be saved, by hash: a file larger than max_bytes never can, e.g. map layers
+function hashes(string $root, int $max): array
 {
     $files = [];
     $all = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
     foreach ($all as $file) {
         $path = $file->getPathname();
-        if (preg_match('/\.(ya?ml|json)$/', $path) && !str_contains(relative($root, $path), '/.') && inFolder(relative($root, $path))) {
+        if (preg_match('/\.(ya?ml|json)$/', $path) && !str_contains(relative($root, $path), '/.') && inFolder(relative($root, $path)) && $file->getSize() <= $max) {
             $files[relative($root, $path)] = sha1_file($path);
         }
     }

@@ -1,0 +1,86 @@
+- source:
+  - id: vallokaler
+  - title: Vallokaler
+  - about: En vallokal för varje valdistrikt, där man röstar på valdagen.
+  - file: vallokaler.json
+  - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
+  - point: LATITUD, LONGITUD
+- source:
+  - id: röstningslokaler
+  - title: Röstningslokaler
+  - about: Lokaler för förtidsröstning, med öppettider dag för dag.
+  - file: röstningslokaler.json
+  - key: LÄNSKOD, KOMMUNKOD, LOKAL, GATUADRESS
+  - point: LATITUD, LONGITUD
+- source:
+  - id: utlandsmyndigheter
+  - title: Utlandsmyndigheter
+  - about: Ambassader och konsulat där man kan rösta från utlandet. E-postadresserna är testadresser.
+  - file: utlmynd.json
+  - key: LANDKOD, NAMN
+- source:
+  - id: incidenter
+  - title: Incidenter
+  - about: Rapporter från incidentrapport-sidan. Alla lägger till, alla ser.
+  - file: incidenter.yaml
+  - shared: true
+- source:
+  - id: folkbokföring
+  - title: Folkbokföringen
+  - service: true
+- source:
+  - id: rike
+  - title: Riket
+  - about: Sverige som en yta.
+  - file: geo/rike.geojson
+  - key: Rike
+  - area: true
+- source:
+  - id: län
+  - title: Län
+  - about: '21 län.'
+  - file: geo/län.geojson
+  - key: Länskod
+  - area: true
+- source:
+  - id: regioner
+  - title: Regioner
+  - about: '20 regioner; Gotland är en kommun med regionens uppgifter.'
+  - file: geo/regioner.geojson
+  - key: Regionkod
+  - area: true
+- source:
+  - id: riksdagsvalkretsar
+  - title: Riksdagsvalkretsar
+  - about: '29 valkretsar i riksdagsvalet.'
+  - file: geo/riksdagsvalkretsar.geojson
+  - key: Riksdagsvalkretskod
+  - area: true
+- source:
+  - id: kommuner
+  - title: Kommuner
+  - about: '290 kommuner. Kommunvalkretsar säger hur många valkretsar kommunen har, 0 om den inte är indelad.'
+  - file: geo/kommuner.geojson
+  - key: Kommunkod
+  - area: true
+- source:
+  - id: regionvalkretsar
+  - title: Regionvalkretsar
+  - about: Bara de regioner som är indelade i valkretsar.
+  - file: geo/regionvalkretsar.geojson
+  - key: Regionvalkretskod
+  - area: true
+- source:
+  - id: kommunvalkretsar
+  - title: Kommunvalkretsar
+  - about: Bara de kommuner som är indelade i valkretsar.
+  - file: geo/kommunvalkretsar.geojson
+  - key: Kommunvalkretskod
+  - area: true
+- source:
+  - id: valdistrikt
+  - title: Valdistrikt
+  - about: '6312 valdistrikt, en fil per kommun.'
+  - file: geo/valdistrikt/{Kommunkod}.geojson
+  - key: Valdistriktskod
+  - area: true

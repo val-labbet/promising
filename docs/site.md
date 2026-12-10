@@ -14,11 +14,13 @@ meta/
   axioms.yaml       true or false about the model, see axioms.md
   dimensions.yaml   roles and layers, see dimensions.md
   links.yaml        saved links, see meta.md
+  data.yaml         the data, see data.md
 pages/
   *.yaml            pages
 data/
   *.json            lists, e.g. vallokaler.json, for in: in find, search and group
   *.yaml            shared files, see backend.md
+                    (all of them described in meta/data.yaml, see data.md)
 dim/
   *.css             css of a dimension, see dimensions.md
 ```
@@ -103,7 +105,6 @@ A part of the structure can declare parameters of its own, for that page and the
 | `site_name` | after the page title in the browser tab |
 | `login_page` | shown instead of pages whose `requires` does not hold |
 | `time_min`, `time_max` | the ends of the timeline in the panel |
-| `shared_files` | files with entries everyone adds to, see backend.md |
 | `panel` | the titles of the panel's sections, see [dimensions.md](dimensions.md) |
 
 A site adds its own, e.g. `config.val`, the elections.
@@ -122,7 +123,7 @@ A site adds its own, e.g. `config.val`, the elections.
 | `previous_page` | the page before; links to it and its parents get the class `related` |
 | `previous_address` | the address of the page before as it was when left, with its own parameters; what `back:` links go to |
 | `return_page` | where the login page goes afterwards: the page you came from |
-| `shared` | the entries of the shared files: `provided.shared.<name>` |
+| `shared` | the entries of the shared files: `provided.shared.<id>`, see [data.md](data.md) |
 | `backend` | `available`, `name` (of the key), `message`, `conflicts`, `log` |
 
 What `site.js` derives goes here too, e.g. `provided.datum-text`.

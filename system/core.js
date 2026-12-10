@@ -32,7 +32,7 @@ The model is a plain object in five parts (docs/site.md):
                page, user, structure, time (null: now), dimension (switched on by hand),
                and the parameters a part of the structure declares (asked: [ - valdistrikt ])
   config     model.yaml, fixed while the site runs
-               site_name, login_page, time_min, time_max, panel, shared_files …
+               site_name, login_page, time_min, time_max, panel …
   provided   worked out by the system before every draw; never set by hand
                user, persons, time, axiom, dimension, start_page, parent_page,
                return_page, previous_page, previous_address, shared, backend, and what site.js derives
@@ -49,7 +49,7 @@ window.Promising ||= {};
   'use strict';
 
   const P = Promising;
-  const META = ['model', 'structures', 'components', 'persons', 'axioms', 'dimensions', 'links'];
+  const META = ['model', 'structures', 'components', 'persons', 'axioms', 'dimensions', 'links', 'data'];
   const derivers = [];
   const drawers = [];
   const loaded = {};
@@ -96,6 +96,21 @@ window.Promising ||= {};
   };
   // A data file: data/vallokaler.json
   P.data_file = name => 'data/' + name;
+
+  // The sources of data in meta/data.yaml, by id: files in data/, shared files, services
+  P.sources = {};
+  P.source = id => P.sources[String(id ?? '')] ?? null;
+  // The json file behind in: a file named as it is (vallokaler.json, geo/län.geojson) or a source's id
+  const JSON_FILE = /\.(geo)?json$/;
+  P.json_of = where => {
+    where = String(where ?? '');
+    if (JSON_FILE.test(where)) return where;
+    const file = P.source(where)?.file;
+    return typeof file === 'string' && JSON_FILE.test(file) ? file : null;
+  };
+  // The sources everyone adds entries to (shared: true), and the file of one: data/incidenter.yaml
+  P.shared_sources = () => Object.values(P.sources).filter(s => s.shared && s.file);
+  P.shared_file = name => P.data_file(P.source(name)?.file ?? (String(name).endsWith('.yaml') ? name : name + '.yaml'));
 
   // Pages made by the system, e.g. meta/pages
   P.system_pages = {};
@@ -182,6 +197,7 @@ window.Promising ||= {};
       const id = Array.isArray(definition) && definition.find(e => e && 'id' in e)?.id;
       if (id) P.components[id] = definition.filter(e => !(e && 'id' in e));
     }
+    P.sources = Object.fromEntries(P.records.all(file('data'), 'source').map(s => [String(s.id), s]));
     P.axioms.read(file('axioms'));
     P.dimensions.read(file('dimensions'));
   }
@@ -200,8 +216,8 @@ window.Promising ||= {};
     apply();
     readAddress();
 
-    // Files with entries everyone adds to, e.g. from forms with store:
-    await Promise.all((P.model.config.shared_files || []).map(name => P.load(P.data_file(name + '.yaml'))));
+    // Files with entries everyone adds to, e.g. from forms with store: (shared: true in data.yaml)
+    await Promise.all(P.shared_sources().map(s => P.load(P.shared_file(s.id))));
 
     // Load every page in the structure now, so search has something to search
     await Promise.all(P.pages_in(P.structure()).concat(P.model.config.login_page).map(loadPage));
@@ -414,8 +430,8 @@ window.Promising ||= {};
     p.parent_page = above ? { href: above.href, title: above.title ?? above.href } : null;
     // Where the login page should go afterwards: the page that asked for it, the page it was opened from, or the start page
     p.return_page = [a.page, p.previous_page].find(page => page && page !== m.config.login_page) ?? p.start_page;
-    // shared.<name>: the entries in a shared file, as objects
-    p.shared = Object.fromEntries((m.config.shared_files || []).map(name => [name, P.records.all(P.files[P.data_file(name + '.yaml')], 'entry')]));
+    // shared.<id>: the entries in a shared file, as objects
+    p.shared = Object.fromEntries(P.shared_sources().map(s => [s.id, P.records.all(P.files[P.shared_file(s.id)], 'entry')]));
     for (const fn of derivers) fn(m);
     // Dimensions twice: axioms may read dimensions, and a dimension's requires may read axioms
     P.dimensions.evaluate(m);

@@ -1,6 +1,5 @@
 - find:
-  - in: röstningslokaler.json
-  - key: LÄNSKOD, KOMMUNKOD, LOKAL, GATUADRESS
+  - in: röstningslokaler
   - value: '{asked.lokal}'
   - as: röstningslokal
   - h1:

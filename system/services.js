@@ -25,7 +25,7 @@ The fields are sent, and the answer is written to the model at to:
   hittad.error     what went wrong, e.g. thrown by the function
   hittad.done      true when the answer has come, with or without a result
 
-The function may return a promise. The latest calls are kept for meta/services.
+The function may return a promise. The latest calls are kept for meta/data.
 
   Promising.service(name, fn, { about, delay, keep })
                                      keep(data, result, error) → what of the sent fields is kept, in

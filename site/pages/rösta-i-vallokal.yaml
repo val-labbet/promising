@@ -11,7 +11,7 @@
 - h2:
   - text: Hitta din vallokal
 - search-field:
-  - in: vallokaler.json
+  - in: vallokaler
   - fields:
     - LOKAL
     - GATUADRESS

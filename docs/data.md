@@ -1,0 +1,57 @@
+# Data
+
+`meta/data.yaml` says what data the site has: lists in `data/`, shared files everyone adds to, and services. Each is a `source` with an id, and pages name it by that id. `?page=meta/data` shows them all, with where they are used.
+
+```yaml
+- source:
+  - id: vallokaler
+  - title: Vallokaler
+  - about: En vallokal för varje valdistrikt, där man röstar på valdagen.
+  - file: vallokaler.json
+  - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
+  - point: LATITUD, LONGITUD
+- source:
+  - id: incidenter
+  - file: incidenter.yaml
+  - shared: true
+- source:
+  - id: folkbokföring
+  - service: true
+```
+
+| | |
+|---|---|
+| `id` | what pages call it: `in: vallokaler`, `store: incidenter`, `call: folkbokföring` |
+| `title`, `about` | shown on `meta/data` |
+| `file` | the file in `data/` |
+| `key` | the fields that tell one item from another; `find` uses it when it has no `key:` of its own |
+| `point` | the fields with latitude and longitude, for a map |
+| `area` | the file is GeoJSON with areas, for a map; a file named with `{…}` is one file per value: `geo/valdistrikt/{Kommunkod}.geojson`. The map layers are made by `../valgeografi` |
+| `shared` | a file everyone adds entries to, see [backend.md](backend.md) |
+| `service` | a function in `site.js`, see [services.md](services.md) |
+| `requires` | a condition, as in `if`; `meta/data` shows whether it holds now (it is not enforced yet) |
+
+Anything else is shown as it is.
+
+## Using a source
+
+```yaml
+- find:
+  - in: vallokaler
+  - value: '{asked.valdistrikt}'
+  - as: vallokal
+```
+
+`in:` takes a source's id or a file in `data/` as it is (`in: vallokaler.json`), so a list can be tried out before it is described. `search` and `group` take the same.
+
+## meta/data
+
+Every source with:
+
+- its file and how many rows it has,
+- its key and point,
+- whether the backend can save it,
+- whether `requires` holds,
+- the pages that use it.
+
+A service also shows its latest calls: when, what was sent and what came back. After the sources comes what is used but not described: a service in `site.js` or a json file in a page that `data.yaml` does not name.

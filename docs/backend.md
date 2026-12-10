@@ -54,7 +54,7 @@ It only replaces a file that
 
 - already exists in `meta/`, `pages/` or `data/` under `site_root` (nothing new, nothing outside them),
 - is `.yaml` or `.json`,
-- stays within `max_bytes`,
+- stays within `max_bytes` (a larger file is not even watched for changes, e.g. map layers),
 - is correctly formatted: canonical yaml (exactly what `Promising.yaml.dump` writes, see [yaml.md](yaml.md)) or json as PHP pretty prints it,
 - has not been changed by someone else since it was loaded (`base_hash`).
 
@@ -80,14 +80,14 @@ Every five seconds (`every` in `Promising.start`) the browser asks for the hashe
 
 ## Shared files
 
-A shared file is a list of entries that anyone can add to, from a form. Name it in `model.yaml`, and create it as an empty list (`[]`), since the backend only changes files that exist:
+A shared file is a list of entries that anyone can add to, from a form. Describe it in `meta/data.yaml` with `shared: true` (see [data.md](data.md)), and create it in `data/` as an empty list (`[]`), since the backend only changes files that exist:
 
 ```yaml
-# model.yaml
-- model:
-  - config:
-    - shared_files:
-      - incidenter
+# meta/data.yaml
+- source:
+  - id: incidenter
+  - file: incidenter.yaml
+  - shared: true
 ```
 
 ```yaml

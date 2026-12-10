@@ -8,7 +8,7 @@ be built on search-field).
     - in: structure            the pages of the active structure (the default)
     - in: structure:väljare    väljare and the pages below it
     - in: page:faq             the parts of a page; with nothing typed, the whole page
-    - in: vallokaler.json      the items of a json list in data/
+    - in: vallokaler           a source in data.yaml, or a json file in data/: its items
     - in: provided.persons     the items of a list in the model, e.g. provided.shared.incidenter
     - fields:                  json and model: the fields to search and show
       - LOKAL
@@ -149,8 +149,9 @@ Promising.builtins ||= {};
     where = String(where);
     term = term.trim();
     if (onPage(where)) return parts(term, where);
-    if (term.length < 2) return where.endsWith('.json') ? Promise.resolve([]) : [];
-    if (where.endsWith('.json')) return inJson(term, where, fields);
+    const file = P.json_of(where);
+    if (term.length < 2) return file ? Promise.resolve([]) : [];
+    if (file) return inJson(term, file, fields);
     if (where === 'structure' || where.startsWith('structure:')) return inStructure(term, where);
     return items(H.get(P.model, where), term, fields);
   };

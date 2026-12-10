@@ -54,6 +54,7 @@ site/meta/persons.yaml    test persons to log in as
 site/meta/axioms.yaml     statements that are true or false, e.g. "postal voting is open"
 site/meta/dimensions.yaml points of view that are switched on and off
 site/meta/links.yaml      saved states: links to a page as a person, at a time
+site/meta/data.yaml       the data: files in data/, shared files, services
 site/pages/*.yaml         one file per page
 site/data/                the site's data: vallokaler.json, shared files like incidenter.yaml
 ```
@@ -69,6 +70,7 @@ The ⚙ in the foot opens the panel. There you edit text and yaml in place, see 
 - [docs/axioms.md](docs/axioms.md): true or false about the model, by condition or time
 - [docs/dimensions.md](docs/dimensions.md): roles, layers and the dev tools
 - [docs/meta.md](docs/meta.md): the meta files as pages you can browse and edit
+- [docs/data.md](docs/data.md): the data the site has, in meta/data.yaml
 - [docs/backend.md](docs/backend.md): saving, keys, working together, shared files
 - [docs/services.md](docs/services.md): pretend services in site.js, called from forms
 

@@ -4,7 +4,7 @@ The group builtin: the items of a json list (or a list in the model) grouped
 by some fields, counted and sorted, for a table that opens row by row.
 
   - group:
-    - in: röstningslokaler.json    a json list in data/, or a list in the model
+    - in: röstningslokaler         a source in data.yaml, a json list in data/, or a list in the model
     - by: LÄN, KOMMUN              the fields, outermost first
     - name: LOKAL                  what an item is called (and sorted by)
     - label: LOKAL                 something more to show about an item, e.g. a link text
@@ -37,7 +37,7 @@ A click opens a row, and closes it again: one open row per level.
 The find builtin: one item, e.g. the one a link points to.
 
   - find:
-    - in: röstningslokaler.json    a json list in data/, or a list in the model
+    - in: röstningslokaler         a source in data.yaml, a json list in data/, or a list in the model
     - key: LOKALID                 the field (or fields, as for group) to look in
     - value: '{asked.lokal}'       what it should be; nothing → no item
     - as: röstningslokal           what it is called below
@@ -126,10 +126,11 @@ Promising.builtins ||= {};
   {
     where = String(where ?? '');
     let items;
-    if (where.endsWith('.json')) {
-      items = P.json.loaded[where];
+    const file = P.json_of(where);
+    if (file) {
+      items = P.json.loaded[file];
       if (!items) {
-        P.waitFor(P.json(where));
+        P.waitFor(P.json(file));
         return null;
       }
     } else {
@@ -153,7 +154,8 @@ Promising.builtins ||= {};
 
   P.builtins.find = (vars, model, raw) => {
     const as = String(vars.as || 'item');
-    const key = vars.key;
+    // Without key:, the key of the source in data.yaml
+    const key = vars.key ?? P.source(vars.in)?.key;
     const value = empty(vars.value) ? '' : String(vars.value);
     const own = H.get(model, String(vars.own || 'site.' + as));
     let item = own && typeof own === 'object' && (idOf(own, key) ?? '') === value ? own : null;

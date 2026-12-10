@@ -12,7 +12,8 @@ the model, so there is one source with two uses.
   ?page=meta/model        - model:       the start values
   ?page=meta/links        - link:        a saved state, with a link that goes there
   ?page=meta/pages        the overview: now, changes, saved states and every page
-  ?page=meta/services     the services site.js pretends, with their latest calls
+  ?page=meta/data         - source:      the data: files, shared files, services; where they
+                                         are used and whether they can be saved
 
   Promising.keep(title)   save where the site is now as a link in links.yaml
 
@@ -54,7 +55,7 @@ Promising.builtins ||= {};
   // Ids must be unique within their file
   function duplicate (kind, id)
   {
-    const file = { person: 'persons', axiom: 'axioms', dimension: 'dimensions', component: 'components', structure: 'structures', link: 'links' }[kind];
+    const file = { person: 'persons', axiom: 'axioms', dimension: 'dimensions', component: 'components', structure: 'structures', link: 'links', source: 'data' }[kind];
     const all = P.records.all(P.files[P.meta(file)], kind).map(r => String(r.id));
     return all.filter(x => x === String(id)).length > 1;
   }
@@ -322,23 +323,89 @@ Promising.builtins ||= {};
   };
 
 
-  // ── meta/services ───────────────────────────────────────────────────────────
+  // ── source (meta/data) ──────────────────────────────────────────────────────
 
-  P.system_pages['meta/services'] = [{ services: [] }];
+  // The pages whose in:, store: or call: names a source, by its id or its file
+  function usedBy (source)
+  {
+    const names = [source.id, source.file].filter(Boolean).map(String);
+    const pages = new Set();
+    const walk = (node, page) => {
+      if (Array.isArray(node)) return node.forEach(n => walk(n, page));
+      if (!node || typeof node !== 'object') return;
+      for (const [k, v] of Object.entries(node)) {
+        if (['in', 'store', 'call'].includes(k) && names.includes(String(v))) pages.add(page);
+        else walk(v, page);
+      }
+    };
+    for (const path of Object.keys(P.files)) {
+      const page = path.match(/^pages\/(.+)\.yaml$/)?.[1];
+      if (page) walk(P.files[path], page);
+    }
+    return [...pages].sort();
+  }
 
-  B.services = () => {
-    const names = Object.keys(P.services || {});
-    if (!names.length) return hint('No services. A site adds them in site.js with Promising.service(name, fn).');
-    return names.map(name => {
-      const { about, delay } = P.services[name];
-      const calls = P.calls.filter(c => c.name === name);
-      return card('service', name, name,
-        about && H.el('p', about),
-        H.el('p', 'Called from a form with ', H.el('code', `- call: ${name}`), ' and ', H.el('code', '- to: …'),
-          ', answers after ', delay ?? '300–800', ' ms.'),
-        H.el('h3', 'Latest calls'),
-        calls.length ? H.el('ol', { class: 'meta-calls' }, calls.map(answer)) : hint('Not called yet.'));
-    });
+  B.source = (vars, model, raw) => {
+    const s = record(raw);
+    // A file named with {…} is one file per value, e.g. geo/valdistrikt/{Kommunkod}.json
+    const json = P.json_of(s.id);
+    const many = String(s.file ?? '').includes('{');
+    if (json && !many && !P.json.loaded[json]) P.waitFor(P.json(json));
+    const loaded = json && !many ? P.json.loaded[json] : null;
+    const rows = loaded ? (Array.isArray(loaded) ? loaded.length : loaded.features?.length)
+      : s.shared ? model.provided.shared?.[s.id]?.length : null;
+    const b = model.provided.backend;
+    const service = s.service ? P.services[s.id] : null;
+    const calls = s.service ? P.calls.filter(c => c.name === s.id) : [];
+    const pages = usedBy(s);
+    const holds = s.requires === undefined || [].concat(s.requires).every(c => P.render.test(String(c), model));
+    return card('source', s.id, s.title ?? s.id,
+      s.about && H.el('p', s.about),
+      H.el('dl', { class: 'meta-fields' },
+        s.file && row('file', H.el('code', P.data_file(s.file)),
+          many ? ' – one file per value' : rows !== null && rows !== undefined ? ` – ${rows} ${s.shared ? 'entries' : s.area ? 'areas' : 'rows'}` : '',
+          !s.shared && P.files[P.data_file(s.file)] === null && H.el('span', { class: 'promising-missing' }, ' not found')),
+        s.area && row('area', 'GeoJSON, for a map'),
+        s.key && row('key', H.el('code', String(s.key))),
+        s.point && row('point', H.el('code', String(s.point))),
+        s.shared && row('shared', 'everyone adds entries (', H.el('code', `- store: ${s.id}`), '), and everyone sees them: ',
+          H.el('code', `provided.shared.${s.id}`)),
+        s.file && row('saved', !P.backend?.configured() || !b?.available ? 'no backend: changes stay in the browser'
+          : b.name ? `by the backend, as ${b.name}` : 'by the backend, with a key (?key=…)'),
+        s.requires !== undefined && row('requires', H.el('code', [].concat(s.requires).join(', ')), holds ? ' – holds now' : ' – does not hold now'),
+        s.service && row('service', service
+          ? ['a function in site.js, called with ', H.el('code', `- call: ${s.id}`), ', answers after ', service.delay ?? '300–800', ' ms']
+          : H.el('span', { class: 'promising-missing' }, `site.js has no Promising.service('${s.id}', …)`)),
+        row('used by', pages.length ? pages.map((p, i) => [i ? ', ' : '', pageLink(p)]) : H.el('em', 'no page'))),
+      service?.about && service.about !== s.about && H.el('p', service.about),
+      s.service && [H.el('h3', 'Latest calls'), calls.length ? H.el('ol', { class: 'meta-calls' }, calls.map(answer)) : hint('Not called yet.')],
+      fields(s, ['id', 'title', 'about', 'file', 'key', 'point', 'area', 'shared', 'service', 'requires']));
+  };
+
+  // meta/data: the sources, then what is used without being in data.yaml
+  P.page_draw['meta/data'] = (nodes, model) => {
+    // Every page of every structure, so used by is complete
+    const unread = [...new Set(Object.values(P.structures).flatMap(P.pages_in))].filter(href => !P.system_pages[href]).map(P.file).filter(path => !(path in P.files));
+    if (unread.length) P.waitFor(Promise.all(unread.map(P.load)));
+    const declared = new Set(Object.keys(P.sources));
+    const files = new Set(Object.values(P.sources).map(s => String(s.file)));
+    const services = Object.keys(P.services || {}).filter(name => !declared.has(name));
+    const used = new Set();
+    const walk = node => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== 'object') return;
+      for (const [k, v] of Object.entries(node)) {
+        if (k === 'in' && /\.(geo)?json$/.test(String(v)) && !files.has(String(v))) used.add(String(v));
+        else walk(v);
+      }
+    };
+    for (const path of Object.keys(P.files)) if (path.startsWith('pages/')) walk(P.files[path]);
+    const missing = [...services.map(n => ['service', n]), ...[...used].map(f => ['file', f])];
+    return [
+      nodes.length ? P.render.nodes(nodes, model) : hint('No sources yet. Describe them in meta/data.yaml with - source:.'),
+      missing.length && H.el('section', { class: 'meta-card' }, H.el('h2', 'Not in data.yaml'),
+        H.el('ul', missing.map(([kind, name]) => H.el('li', kind, ' ', H.el('code', name))))),
+    ];
   };
 
   // One call: what was sent and what came back
@@ -407,7 +474,7 @@ Promising.builtins ||= {};
 
   // The meta pages: the meta structure below meta/pages, or all of it, or just the files
   B['meta-menu'] = (vars, model) => {
-    const META_PAGES = ['structures', 'axioms', 'persons', 'components', 'dimensions', 'model', 'links', 'services'];
+    const META_PAGES = ['structures', 'axioms', 'persons', 'components', 'dimensions', 'model', 'links', 'data'];
     const menu = !P.structures.meta ? null
       : P.path('meta/pages', P.structure('meta')) ? P.builtins.menu({ structure: 'meta', root: 'meta/pages' }, model)
       : P.builtins.menu({ structure: 'meta' }, model);
