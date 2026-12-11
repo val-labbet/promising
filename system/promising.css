@@ -925,6 +925,33 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
 }
 
 
+/* ── The filter (filter.js) ────────────────────────────────────────────── */
+
+.promising-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.promising-filter label {
+  min-width: 8rem;
+  font-weight: 600;
+}
+
+.promising-filter select,
+.promising-filter input {
+  font: inherit;
+  padding: 0.25rem 0.4rem;
+}
+
+.promising-filter-reset {
+  font: inherit;
+  cursor: pointer;
+}
+
+
 /* ── The map (map.js, with Leaflet) ────────────────────────────────────── */
 
 .promising-map {

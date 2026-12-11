@@ -80,6 +80,7 @@ One plain object, `Promising.model`, in five parts. Nothing else lives at the to
 | `structure` | the active structure, `default` unless told otherwise |
 | `time` | the point in time the site is shown at; null is now |
 | `dimension` | the dimensions switched on by hand: `asked.dimension.V` |
+| `filter` | what one wants to see, on every page: `asked.filter.kommun`, see [filter.md](filter.md) |
 
 These are global: they go along to every page. In the address: `?page=x&user=2&structure=snål&time=2026-09-01T12:00&dim=V,dev-code`. What the address says replaces what `model.yaml` starts with: `model.yaml` with `dimension: [ - V: true ]` and `&dim=C` gives C only.
 
@@ -97,6 +98,8 @@ A part of the structure can declare parameters of its own, for that page and the
 ```
 
 `asked.valdistrikt` and `asked.öppen` (the open rows of a funneling table) are then in the address while you are on `vallokaler` or `vallokal-uppgifter`, so a link like `page:vallokal-uppgifter?valdistrikt=10/82/0515` points to one item and can be saved or sent, and the back button brings them back. A parameter belongs to the page that declares it: going somewhere it is not declared, or declared by another page (`utlandsmyndigheter` has an `öppen` of its own), it is gone. An object is written with dots in the address: `öppen.LÄN=Blekinge län`.
+
+A parameter can start from the filter when one arrives at the page: `- karta.län: filter.län`, see [filter.md](filter.md).
 
 ### config
 

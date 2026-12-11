@@ -1,0 +1,21 @@
+- p:
+  - text: Det du väljer här följer med till alla sidor. Sidorna börjar med det när du kommer till dem. På en sida kan du ändra tillfälligt, och när du lämnar sidan gäller det du valt här igen.
+- filter:
+  - name: län
+  - title: Län
+  - in: län
+  - none: Hela landet
+  - reset: Återställ
+- filter:
+  - name: kommun
+  - title: Kommun
+  - in: kommuner
+  - within: län
+  - none: Alla kommuner
+  - reset: Återställ
+- filter:
+  - name: visa
+  - title: Jag vill helst se
+  - options: Listor, Kartor
+  - value: Listor
+  - reset: Återställ

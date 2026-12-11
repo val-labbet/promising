@@ -30,6 +30,7 @@ The model is a plain object in five parts (docs/site.md):
 
   asked      what the user asked for: exactly what the address holds
                page, user, structure, time (null: now), dimension (switched on by hand),
+               filter (what one wants to see, on every page: - filter: on a page, docs/filter.md),
                and the parameters a part of the structure declares (asked: [ - valdistrikt ])
   config     model.yaml, fixed while the site runs
                site_name, login_page, time_min, time_max, panel …
@@ -56,7 +57,7 @@ window.Promising ||= {};
   let root = null;
   // The parts of the model, and the parameters in asked that every page keeps
   const PARTS = ['asked', 'config', 'provided', 'ui', 'site'];
-  const GLOBAL = ['page', 'user', 'structure', 'time', 'dimension'];
+  const GLOBAL = ['page', 'user', 'structure', 'time', 'dimension', 'filter'];
   // What the address one arrived at gave, for the page it goes to
   let given = H.params();
 
@@ -141,9 +142,15 @@ window.Promising ||= {};
 
   const modelFile = () => P.records.all(P.files[P.meta('model')], 'model')[0] || {};
 
-  // What asked is before the address says anything: model.yaml's asked
+  // What asked is before the address says anything: model.yaml's asked, and the filter's
+  // values from the - filter: entries of the pages
   const startAsked = () => ({ page: null, user: null, structure: 'default', time: null, dimension: {},
-    ...JSON.parse(JSON.stringify(modelFile().asked || {})) });
+    ...JSON.parse(JSON.stringify(modelFile().asked || {})), filter: P.filter_start() });
+
+  // The - filter: entries of the pages loaded, and the value each starts with
+  P.filters = () => Object.entries(P.files).filter(([file]) => file.startsWith('pages/'))
+    .flatMap(([, content]) => P.records.all(content, 'filter')).filter(f => f.name !== undefined && f.name !== null);
+  P.filter_start = () => Object.fromEntries(P.filters().map(f => [String(f.name), f.value === undefined || f.value === null ? '' : String(f.value)]));
 
   // config, ui and site from model.yaml again, e.g. after it was edited
   function fromFile ()
@@ -221,6 +228,8 @@ window.Promising ||= {};
 
     // Load every page in the structure now, so search has something to search
     await Promise.all(P.pages_in(P.structure()).concat(P.model.config.login_page).map(loadPage));
+    // The filter starts with what its - filter: entries say, the address over it
+    P.model.asked.filter = { ...P.filter_start(), ...P.model.asked.filter };
 
     P.router = H.router({
       param: 'page',
@@ -242,7 +251,9 @@ window.Promising ||= {};
           P.model.provided.previous_address = a.page ? drawnAddress : null;
           if (a.page) scrolls.set(drawnAddress, window.scrollY);
         }
-        prune(a, a.page, page, given);
+        const from = a.page;
+        prune(a, from, page, given);
+        seed(a, from, page, given);
         given = {};
         a.page = page;
         P.model.ui.menu_open = false;
@@ -261,10 +272,20 @@ window.Promising ||= {};
   // The parameters of asked a page keeps besides the global ones: those declared with asked: on
   // the page or a page above it in the structure, e.g. - asked: [ - valdistrikt, - öppen ].
   // Each belongs to the page that declares it: { valdistrikt: 'vallokaler', öppen: 'vallokaler' }
+  // An entry can say where the parameter starts, from the filter: - karta.län: filter.län
+  const top = key => String(key).split('.')[0];
+  const declared = s => [].concat(s.asked ?? []).flatMap(entry => entry !== null && typeof entry === 'object'
+    ? Object.entries(entry) : [[String(entry), null]]);
   P.asked_on = page => {
     const owners = {};
-    for (const s of P.locate(page) || []) for (const name of [].concat(s.asked ?? [])) owners[String(name)] = s.href;
+    for (const s of P.locate(page) || []) for (const [name] of declared(s)) owners[top(name)] = s.href;
     return owners;
+  };
+  // Where the parameters of a page start: { 'karta.län': 'filter.län' }
+  P.asked_from = page => {
+    const from = {};
+    for (const s of P.locate(page) || []) for (const [name, source] of declared(s)) if (source) from[name] = String(source);
+    return from;
   };
 
   // The parameters that go along from one page to another: declared by the same page for both
@@ -278,8 +299,23 @@ window.Promising ||= {};
   // except those the address gave (a link, the back button), when the page declares them
   function prune (asked, from, to, given = {})
   {
-    const keep = new Set([...GLOBAL, ...shared(from, to), ...Object.keys(P.asked_on(to)).filter(k => k in given)]);
+    const named = new Set(Object.keys(given).map(top));
+    const keep = new Set([...GLOBAL, ...shared(from, to), ...Object.keys(P.asked_on(to)).filter(k => named.has(k))]);
     for (const key of Object.keys(asked)) if (!keep.has(key)) delete asked[key];
+  }
+
+  // Arriving at a page: its parameters start from the filter (asked.filter), unless they came
+  // along from the page one was on or the address gives them. Changed on the page they last
+  // until one leaves it; the filter itself is changed on the page with its - filter: entries.
+  function seed (asked, from, to, given = {})
+  {
+    const kept = new Set(from ? shared(from, to) : []);
+    const named = new Set(Object.keys(given).map(top));
+    for (const [path, source] of Object.entries(P.asked_from(to))) {
+      if (kept.has(top(path)) || named.has(top(path))) continue;
+      const value = H.get(asked, source);
+      if (value !== undefined && value !== null && value !== '') H.set(asked, path, value);
+    }
   }
 
   // An object as dotted keys: { öppen: { LÄN: 'Skåne län' } } → { 'öppen.LÄN': 'Skåne län' }
@@ -291,8 +327,13 @@ window.Promising ||= {};
   {
     const a = P.model.asked;
     const chosen = P.dimensions.chosen();
+    // The filter where it is not what the pages start it with; none: emptied
+    const start = P.filter_start();
+    const filter = Object.entries(a.filter || {}).filter(([k, v]) => String(v ?? '') !== (start[k] ?? ''))
+      .map(([k, v]) => ['filter.' + k, v === null || v === undefined || v === '' ? 'none' : v]);
     return {
       ...Object.fromEntries(flat(Object.fromEntries(shared(a.page, page).map(k => [k, a[k]])))),
+      ...Object.fromEntries(filter),
       user: a.user,
       structure: a.structure !== 'default' && a.structure,
       time: a.time,
@@ -312,6 +353,9 @@ window.Promising ||= {};
         a.dimension = {};
         for (const id of String(value).split(',')) if (id && id !== 'none') a.dimension[id] = true;
       }
+      else if (key.startsWith('filter.')) H.set(a, key, value === 'none' ? '' : value);
+      // A saved link: { filter: { kommun: '1080' } }, over what the filter starts with
+      else if (key === 'filter' && value && typeof value === 'object') Object.assign(a.filter ||= {}, value);
       else H.set(a, key, value);
     }
   }

@@ -61,6 +61,15 @@ With `at: asked.karta`, and `karta` declared on the page in the structure, the p
 
 `?page=karta&karta.län=10&karta.kommuner=1080`
 
+The map can start where the filter says, see [filter.md](filter.md):
+
+```yaml
+  - asked:
+    - karta
+    - karta.län: filter.län
+    - karta.kommuner: filter.kommun
+```
+
 ## The layers
 
 The map layers in `site/data/geo/` are made by `../valgeografi` from the valdistrikt of the whole country: rike, län, regioner, riksdagsvalkretsar, kommuner, regionvalkretsar, kommunvalkretsar and valdistrikt per kommun. The areas reach out over the water, as the valdistrikt do, so they are drawn half see-through over the background.

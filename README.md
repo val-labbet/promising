@@ -72,6 +72,7 @@ The ⚙ in the foot opens the panel. There you edit text and yaml in place, see 
 - [docs/meta.md](docs/meta.md): the meta files as pages you can browse and edit
 - [docs/data.md](docs/data.md): the data the site has, in meta/data.yaml
 - [docs/map.md](docs/map.md): a map of areas to go into, and points
+- [docs/filter.md](docs/filter.md): what one wants to see, the same on every page
 - [docs/backend.md](docs/backend.md): saving, keys, working together, shared files
 - [docs/services.md](docs/services.md): pretend services in site.js, called from forms
 

@@ -115,6 +115,10 @@
       - structure:
         - href: mina-data
         - title: Mina data
+      - structure:
+        - href: filter
+        - title: Filter
+        - icon: 🎚️
     - structure:
       - href: finis-start
       - title: Start (efter val)
@@ -180,6 +184,12 @@
       - icon: 🗺️
       - asked:
         - karta
+        - karta.län: filter.län
+        - karta.kommuner: filter.kommun
+    - structure:
+      - href: filter
+      - title: Filter
+      - icon: 🎚️
 - structure:
   - id: meta
   - structure:
