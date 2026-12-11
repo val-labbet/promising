@@ -12,11 +12,27 @@ sources in meta/data.yaml (docs/data.md).
     - all: Sverige                the name of the top, in the trail (All)
     - search: Sök område          a field that finds areas and points by name (none without it)
     - fullscreen: true            a button for the browser's full screen
-    - height: 70vh                (60vh)
+    - height: 70vh                (60vh); fill: down to the bottom of the window
+    - trail: false                no trail above the map (none either with an aside)
     - tiles: https://tile.openstreetmap.org/{z}/{x}/{y}.png     the background (this one
                                   without it); none: no background
     - attribution: © OpenStreetMap    who made the background, shown in a corner
     - id: karta                   needed only with more than one map on a page
+    - aside:                      drawn on the map, at the left, scrolled on its own (a table);
+      - funneling-table: …        the map shows what is around it, not under it
+
+Following a table (a group or funneling-table) instead of at:
+
+    - open: asked.öppen           the table's open rows
+    - by: LÄN, KOMMUN             the table's by: one layer each, and one more for the items
+
+The point source (the first in points:) says in data.yaml which areas an item is
+in, by its fields: - areas: [ - län: LÄNSKOD, - kommuner: 'LÄNSKOD, KOMMUNKOD' ]
+(the fields' values joined make the area's id). Opening Blekinge in the table
+goes to Blekinge on the map, clicking Blekinge on the map opens it in the
+table, and a valdistrikt opens its vallokal (open.item, the item's key with /).
+The same areas: tell which areas a point belongs to everywhere, also when it lies
+outside them; without them a point is in the areas whose outline it is inside.
 
 Clicking an area goes into it: the map flies there and shows the areas of the next
 layer that lie in it. A level the area is not divided into is passed over (a
@@ -25,15 +41,13 @@ belongs to the chosen area when its features have the chosen layer's key with th
 same value (a kommun's Länskod), and a file named with {…} is filled from the
 chosen area: geo/valdistrikt/{Kommunkod}.geojson.
 
-The areas next to the way in stay, shaded, so one can go sideways: in a kommun the
-other kommuner of its län and the other län. The area one is in has a white edge.
+The areas next to the way in stay, shaded, so one can go sideways. The area one is
+in has a white edge. In the last layer the area and its points are lit up, and the
+map shows both.
 
-The points are always there. Those in the area one is in are bright, the others
-shaded. Clicking one goes into the areas it lies in, all the way down, and marks
-it. Points that would cover each other become one, with how many they are.
-
-With at: in asked, and declared with asked: in the structure, a link goes to a
-place on the map and the back button goes back out.
+The points are always there: dots of a pixel or two until one is at the last
+layer (or close), then points one can click, those that would cover each other as
+one with how many they are. Clicking one goes to it, a few hundred metres around.
 
 The map keeps its element, and Leaflet's map in it, from one draw to the next, so
 moving it and typing in its search do not draw the page again. Leaflet is given
@@ -52,9 +66,14 @@ Promising.builtins ||= {};
   const maps = {};
   const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   const ATTRIBUTION = '© OpenStreetMap';
+  const WORLD = [[-85.05, -180], [85.05, 180]];
   // Points closer than this many pixels become one
   const CELL = 26;
   const HITS = 12;
+  // Points to click from this zoom, or in the last layer
+  const CLOSE = 11;
+  // How far around a point clicked the map shows, in degrees (a few hundred metres)
+  const AROUND = 0.003;
 
   const words = v => [].concat(v ?? []).flatMap(x => String(x).split(',')).map(s => s.trim()).filter(Boolean);
   const number = v => typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
@@ -63,7 +82,24 @@ Promising.builtins ||= {};
   const nameOf = (source, f) => String((source.name && f.properties?.[source.name]) ?? f.id ?? '');
   // Leaflet puts the attribution in as html; what the yaml says is text
   const plain = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const set = value => value !== undefined && value !== null;
+  const set = value => value !== undefined && value !== null && value !== '';
+  const no = value => value === false || value === 'false';
+
+  // An item's key, as group.js makes it: the key fields' values joined with /
+  const keyOf = (source, item) => words(source.key).map(k => item[k] ?? '').join('/');
+
+  // The areas: of a point source, by layer: { län: ['LÄNSKOD'], kommuner: ['LÄNSKOD', 'KOMMUNKOD'] }
+  const areasOf = source => {
+    const given = source?.areas;
+    const pairs = Array.isArray(given) ? given.flatMap(e => e && typeof e === 'object' ? Object.entries(e) : [])
+      : given && typeof given === 'object' ? Object.entries(given) : [];
+    return Object.fromEntries(pairs.map(([layer, fields]) => [layer, words(fields)]));
+  };
+  // The id of the area of a layer an item is in, or null when the source does not say
+  const areaOf = (source, item, layer) => {
+    const fields = areasOf(source)[layer.id ?? layer];
+    return fields?.length ? fields.map(k => item[k] ?? '').join('') : null;
+  };
 
   // An area's box in degrees, [south, west, north, east], worked out once
   const boxes = new WeakMap();
@@ -87,6 +123,7 @@ Promising.builtins ||= {};
   }
   const union = list => list.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], [90, 180, -90, -180]);
   const bounds = b => [[b[0], b[1]], [b[2], b[3]]];
+  const around = (p, d = AROUND) => [p.lat - d, p.lon - d * 2, p.lat + d, p.lon + d * 2];
 
   // Whether a place lies in an area: a line from it crosses the edges an odd number of times
   function inside (f, lat, lon)
@@ -102,6 +139,12 @@ Promising.builtins ||= {};
     }
     return odd;
   }
+
+  // A point in an area: by the areas its source names, or else by the outline
+  const belongs = (place, layer, f) => {
+    const id = areaOf(place.source, place.item, layer);
+    return id !== null ? id === String(f.id) : inside(f, place.lat, place.lon);
+  };
 
   // A json file in data/: there, or on its way and the page drawn again when it has come
   const loaded = file => {
@@ -121,17 +164,12 @@ Promising.builtins ||= {};
     let found = placesOf.get(list);
     if (found) return found;
     const [latField, lonField] = words(source.point);
-    const keys = words(source.key);
     found = [];
-    list.forEach((item, i) => {
+    for (const item of list) {
       const lat = number(item[latField]), lon = number(item[lonField]);
-      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return;
-      found.push({
-        source, lat, lon,
-        name: String((source.name && item[source.name]) ?? ''),
-        key: keys.length ? keys.map(k => item[k] ?? '').join('-') : String(i),
-      });
-    });
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) continue;
+      found.push({ source, item, lat, lon, name: String((source.name && item[source.name]) ?? ''), key: keyOf(source, item) });
+    }
     placesOf.set(list, found);
     return found;
   }
@@ -161,7 +199,7 @@ Promising.builtins ||= {};
   }
 
   // The areas a place lies in, all the way down, loading what is needed
-  async function locate (m, lat, lon)
+  async function locate (m, place)
   {
     const chosen = {};
     let above = null;
@@ -169,12 +207,74 @@ Promising.builtins ||= {};
       if (layer.file.includes('{') && !above) continue;
       const features = below(await P.json(fill(layer.file, above?.feature.properties)), above);
       if (!features.length) continue;
-      const f = features.find(f => inside(f, lat, lon));
+      const id = areaOf(place.source, place.item, layer);
+      const f = (id !== null && features.find(f => String(f.id) === id)) || features.find(f => inside(f, place.lat, place.lon));
       if (!f) break;
       chosen[layer.id] = f.id;
       above = { layer, feature: f };
     }
     return chosen;
+  }
+
+
+  // ── What is chosen: at:, or a table's open rows ─────────────────────────────
+
+  // { län: '10', kommuner: '1082', valdistrikt: '10820512', vallokaler: '10/82/0512' }
+  function read (m, model)
+  {
+    if (!m.table) {
+      const chosen = H.get(model, m.at);
+      return chosen && typeof chosen === 'object' ? chosen : {};
+    }
+    const open = H.get(model, m.open) || {};
+    const items = loaded(m.link.file);
+    const chosen = {};
+    if (!Array.isArray(items)) return chosen;
+    let list = items;
+    for (let i = 0; i < m.by.length; i++) {
+      const field = m.by[i], layer = m.layers[i];
+      if (!set(open[field]) || !layer) return chosen;
+      list = list.filter(item => String(item[field] ?? '') === String(open[field]));
+      if (!list.length) return chosen;
+      chosen[layer.id] = areaOf(m.link, list[0], layer);
+    }
+    const item = set(open.item) ? list.find(i => keyOf(m.link, i) === String(open.item)) : null;
+    const layer = m.layers[m.by.length];
+    if (item) {
+      if (layer) chosen[layer.id] = areaOf(m.link, item, layer);
+      chosen[m.link.id] = String(open.item);
+    }
+    return chosen;
+  }
+
+  function write (m, chosen)
+  {
+    if (!m.table) return P.set(m.at, chosen);
+    const items = P.json.loaded[m.link.file] || [];
+    const open = {};
+    // A point: its rows, and it
+    const key = chosen[m.link.id];
+    const item = set(key) ? items.find(i => keyOf(m.link, i) === String(key)) : null;
+    if (item) {
+      for (const field of m.by) open[field] = item[field];
+      open.item = String(key);
+      return P.set(m.open, open);
+    }
+    // Areas: the rows of the items in them
+    let list = items;
+    for (let i = 0; i < m.by.length; i++) {
+      const layer = m.layers[i];
+      if (!layer || !set(chosen[layer.id])) break;
+      list = list.filter(item => areaOf(m.link, item, layer) === String(chosen[layer.id]));
+      if (!list.length) break;
+      open[m.by[i]] = list[0][m.by[i]];
+    }
+    const layer = m.layers[m.by.length];
+    if (Object.keys(open).length === m.by.length && layer && set(chosen[layer.id])) {
+      const one = list.find(item => areaOf(m.link, item, layer) === String(chosen[layer.id]));
+      if (one) open.item = keyOf(m.link, one);
+    }
+    P.set(m.open, open);
   }
 
 
@@ -184,6 +284,9 @@ Promising.builtins ||= {};
   {
     const m = { id, hidden: {}, term: '', leaflet: null, drawn: {} };
     m.frame = H.el('div', { class: 'promising-map-frame' });
+    m.side = H.el('div', { class: 'promising-map-aside' });
+    m.spin = P.spinner();
+    m.stage = H.el('div', { class: 'promising-map-stage' }, m.frame, m.side, m.spin);
     m.trail = H.el('nav', { class: 'promising-map-trail' });
     m.found = H.el('ul', { class: 'promising-map-found' });
     m.search = H.el('input', {
@@ -198,29 +301,41 @@ Promising.builtins ||= {};
     m.info = H.el('p', { class: 'promising-map-info' });
     m.full = H.el('button', { type: 'button', class: 'promising-map-full', 'aria-label': 'Full screen',
       onclick: () => P.set('ui.fullscreen', P.model.ui.fullscreen ? false : '#map-' + id) }, '⛶');
+    m.foot = H.el('div', { class: 'promising-map-foot' }, m.info, m.toggles);
     m.el = H.el('div', { class: 'promising-map', id: 'map-' + id },
       H.el('div', { class: 'promising-map-top' },
         H.el('div', { class: 'promising-map-bar' }, m.trail, m.search, m.full),
         m.found),
-      m.frame,
-      H.el('div', { class: 'promising-map-foot' }, m.info, m.toggles));
+      m.stage,
+      m.foot);
     return m;
   }
 
   // What the map should show, worked out while the page is drawn; Leaflet gets it afterwards
-  function update (m, vars, model)
+  function update (m, vars, model, raw)
   {
     m.layers = words(vars.layers).map(P.source).filter(s => s?.area && s.file);
     m.points = words(vars.points).map(P.source).filter(s => s?.point && s.file);
     m.at = String(vars.at || `ui.map.${m.id}`);
+    m.link = m.points.find(s => Object.keys(areasOf(s)).length) ?? null;
+    m.by = words(vars.by);
+    m.open = set(vars.open) ? String(vars.open) : null;
+    m.table = !!(m.open && m.by.length && m.link);
     m.tiles = set(vars.tiles) ? String(vars.tiles) : TILES;
     m.attribution = vars.attribution === undefined ? (vars.tiles ? '' : ATTRIBUTION) : String(vars.attribution);
-    const chosen = H.get(model, m.at);
-    m.chosen = chosen && typeof chosen === 'object' ? chosen : {};
-    m.el.style.setProperty('--promising-map-height', vars.height ? String(vars.height) : '60vh');
+    m.chosen = read(m, model);
+    m.fill = vars.height === 'fill';
+    if (!m.fill) m.el.style.setProperty('--promising-map-height', vars.height ? String(vars.height) : '60vh');
     m.search.hidden = !vars.search;
     m.search.placeholder = vars.search ? String(vars.search) : '';
     m.full.hidden = !vars.fullscreen;
+
+    // What is drawn on the map, at the left
+    const aside = (Array.isArray(raw) ? raw : []).find(n => P.render.entry(n)[0] === 'aside');
+    const content = aside ? P.render.nodes(P.render.entry(aside)[1], model) : [];
+    H.mount(m.side, content);
+    m.side.hidden = ![...m.side.childNodes].some(n => n.nodeType === 1);
+    m.trail.hidden = no(vars.trail) || !m.side.hidden;
 
     if (!m.layers.length) {
       m.where = null;
@@ -235,6 +350,10 @@ Promising.builtins ||= {};
       ' ', s.title ?? s.id)));
     info(m);
   }
+
+  // Waiting for something: a file, or the areas of a point clicked
+  const busy = m => !!(m.locating || m.where?.loading || (m.table && !P.json.loaded[m.link.file])
+    || m.points.some(s => !m.hidden[s.id] && !P.json.loaded[s.file]));
 
   // Go to an area: it and the layers above it stay chosen, those below are let go
   function choose (m, layer, feature)
@@ -260,12 +379,20 @@ Promising.builtins ||= {};
     go(m, chosen);
   }
 
-  // A point: the areas it lies in, and the point itself marked
+  // A point: the areas it is in, and the point itself marked; the map goes close to it
   async function pick (m, place)
   {
-    const chosen = await locate(m, place.lat, place.lon);
-    chosen[place.source.id] = place.key;
-    go(m, chosen);
+    m.locating = true;
+    m.spin.hidden = false;
+    try {
+      const chosen = await locate(m, place);
+      chosen[place.source.id] = place.key;
+      m.close = place;
+      go(m, chosen);
+    } finally {
+      m.locating = false;
+      m.spin.hidden = !busy(m);
+    }
   }
 
   function go (m, chosen)
@@ -273,7 +400,7 @@ Promising.builtins ||= {};
     m.term = '';
     m.search.value = '';
     H.mount(m.found);
-    P.set(m.at, chosen);
+    write(m, chosen);
   }
 
   function trail (m, vars, where)
@@ -292,6 +419,7 @@ Promising.builtins ||= {};
   {
     const where = m.where;
     if (!where) return;
+    m.spin.hidden = !busy(m);
     if (where.loading) return (m.info.textContent = 'Loading…');
     const shown = where.shown;
     const parts = shown && !shown.picked ? [`${shown.features.length} ${shown.layer.title ?? shown.layer.id}`] : [];
@@ -341,7 +469,7 @@ Promising.builtins ||= {};
         const same = `${place.name} ${place.lat.toFixed(4)} ${place.lon.toFixed(4)}`;
         if (at < 0 || seen.has(same)) continue;
         seen.add(same);
-        const within = !last || inside(last.feature, place.lat, place.lon);
+        const within = !last || belongs(place, last.layer, last.feature);
         hits.push({ name: place.name, kind: s.title ?? s.id, within, depth: m.layers.length, at, go: () => pick(m, place) });
       }
     }
@@ -361,20 +489,35 @@ Promising.builtins ||= {};
 
   function start (m)
   {
-    const map = m.leaflet = new L.LeafletMap(m.frame, { zoomSnap: 0, zoomDelta: 0.5, scrollWheelZoom: false });
+    const map = m.leaflet = new L.LeafletMap(m.frame, {
+      zoomSnap: 0, zoomDelta: 0.5, scrollWheelZoom: false,
+      // Never past the edge of the world
+      maxBounds: WORLD, maxBoundsViscosity: 1,
+    });
     wheel(map);
     map.zoomControl?.setPosition('bottomright');
     for (const [name, z] of PANES) map.createPane(name).style.zIndex = z;
     m.canvas = new L.Canvas({ pane: 'promising-points', padding: 0.2 });
     if (m.tiles && m.tiles !== 'none') {
-      new L.TileLayer(m.tiles, { maxZoom: 19, attribution: plain(m.attribution) }).addTo(map);
+      new L.TileLayer(m.tiles, { maxZoom: 19, noWrap: true, attribution: plain(m.attribution) }).addTo(map);
     }
     map.setView([62, 16], 4);
     // Points become one, or apart again, once one has stopped zooming
     let later = 0;
     map.on('zoomend', () => { clearTimeout(later); later = setTimeout(() => points(m, true), 120); });
     // A new size (full screen, the panel opening) is told to Leaflet
-    if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe(m.frame);
+    if (window.ResizeObserver) new ResizeObserver(() => sized(m)).observe(m.frame);
+  }
+
+  // Leaflet told the size, when there is one (not while the page is away), and how far out
+  // one may zoom: until the world fills the frame
+  function sized (m)
+  {
+    const map = m.leaflet;
+    if (!map || !m.frame.clientWidth || !m.frame.clientHeight) return false;
+    map.invalidateSize({ pan: false });
+    map.setMinZoom(Math.max(0, map.getBoundsZoom(WORLD, true)));
+    return true;
   }
 
   // Zooming with the wheel the way flyTo moves: a little every frame, towards where the wheel
@@ -435,15 +578,38 @@ Promising.builtins ||= {};
     });
   }
 
+  // The places of the points one sees, by source
+  const shownPlaces = m => m.points.filter(s => !m.hidden[s.id]).map(s => [s, P.json.loaded[s.file]])
+    .filter(([, list]) => Array.isArray(list)).map(([s, list]) => [s, places(s, list)]);
+
+  // The last area chosen when it is the last there is: it and its points are lit up
+  const deepest = where => {
+    const last = where?.trail.at(-1);
+    return last && last.feature === where.shown?.picked ? last : null;
+  };
+
+  // The map down to the bottom of the window (height: fill)
+  function fit (m)
+  {
+    if (!m.fill || P.model.ui.fullscreen) return;
+    const top = m.stage.getBoundingClientRect().top + window.scrollY;
+    const height = Math.max(280, window.innerHeight - top - m.foot.offsetHeight - 16);
+    m.el.style.setProperty('--promising-map-height', height + 'px');
+  }
+
   // Leaflet gets what update worked out: only the parts that have changed are made anew
   function apply (m)
   {
     if (!window.L || !m.el.isConnected) return;
+    fit(m);
     if (!m.leaflet) start(m);
+    // The size first: a map back on the page after another one still has the size of none
+    if (!sized(m)) return;
     const where = m.where;
     if (!where || where.loading) return;
     const { trail, shown } = where;
     const last = trail.at(-1);
+    const lit = deepest(where);
 
     const areasKey = JSON.stringify([trail.map(t => [t.layer.id, t.feature.id]), shown?.layer.id, shown?.features.length, shown?.features[0]?.id]);
     if (areasKey !== m.areasKey) {
@@ -466,36 +632,56 @@ Promising.builtins ||= {};
       swap(m, 'mine', last ? new L.LayerGroup([
         new L.GeoJSON(last.feature, { pane: 'promising-mine', interactive: false, style: { color: '#000', opacity: 0.35, weight: 8, fill: false } }),
         new L.GeoJSON(last.feature, { pane: 'promising-mine', interactive: false,
-          style: { className: 'promising-map-mine', color: '#fff', weight: 3, fill: last.feature === shown?.picked, fillColor: '#fff', fillOpacity: 0.12 } }),
+          style: { className: 'promising-map-mine', color: '#fff', weight: 3, fill: last === lit, fillColor: '#fff', fillOpacity: 0.12 } }),
       ]) : null);
     }
 
     points(m, false);
     info(m);
 
-    // To the area chosen, when it is another than before; what was moved by hand stays
-    const place = JSON.stringify(trail.map(t => [t.layer.id, t.feature.id]));
+    // To the area chosen, when it is another than before; what was moved by hand stays.
+    // The last area with its points; a point clicked, close.
+    const place = JSON.stringify([trail.map(t => [t.layer.id, t.feature.id]), m.points.map(s => m.chosen[s.id] ?? null)]);
     if (place !== m.place) {
-      const target = last ? box(last.feature) : shown ? union(shown.features.map(box)) : null;
+      let target = last ? box(last.feature) : shown ? union(shown.features.map(box)) : null;
+      if (lit) {
+        const mine = shownPlaces(m).flatMap(([, list]) => list.filter(p => belongs(p, lit.layer, lit.feature)));
+        if (mine.length) target = union([target, ...mine.map(p => around(p, 0.0005))]);
+      }
+      if (m.close) target = around(m.close);
+      m.close = null;
       if (target) {
-        if (m.place === undefined) m.leaflet.fitBounds(bounds(target), { padding: [16, 16], animate: false });
-        else m.leaflet.flyToBounds(bounds(target), { padding: [16, 16], duration: 0.6 });
+        const side = m.side.hidden ? 0 : m.side.offsetWidth;
+        const padding = { paddingTopLeft: [side + 16, 16], paddingBottomRight: [16, 16], maxZoom: 17 };
+        if (m.place === undefined) m.leaflet.fitBounds(bounds(target), { ...padding, animate: false });
+        else m.leaflet.flyToBounds(bounds(target), { ...padding, duration: 0.6 });
       }
       m.place = place;
+      // The row of what is chosen in sight in the aside
+      const row = [...m.side.querySelectorAll('[data-open]')].at(-1);
+      if (row && !m.side.hidden) {
+        const r = row.getBoundingClientRect(), s = m.side.getBoundingClientRect();
+        if (r.top < s.top || r.bottom > s.bottom) m.side.scrollTop += r.top - s.top - s.height / 3;
+      }
     }
   }
 
-  // The points: bright in the area one is in, shaded outside it, the one chosen marked;
-  // those that would cover each other as one, with how many they are
+  // The points: dots until one is close; then bright in the area one is in, shaded outside it,
+  // those of the last area and the one chosen lit up, and those that would cover each other
+  // as one, with how many they are
   function points (m, zoomed)
   {
-    const last = m.where?.trail.at(-1);
+    const where = m.where;
+    const last = where?.trail.at(-1);
+    const lit = deepest(where);
+    const zoom = m.leaflet.getZoom();
+    const close = zoom >= CLOSE || where?.shown?.layer === m.layers.at(-1);
     const lists = m.points.filter(s => !m.hidden[s.id]).map(s => [s, loaded(s.file)]);
     const key = JSON.stringify([lists.map(([s, list]) => s.id + (list ? '' : '…')), last && [last.layer.id, last.feature.id],
-      m.points.map(s => m.chosen[s.id] ?? null)]);
-    const zoom = m.leaflet.getZoom();
-    if (key === m.pointsKey && (!zoomed || zoom === m.pointsZoom)) return;
+      !!lit, m.points.map(s => m.chosen[s.id] ?? null)]);
+    if (key === m.pointsKey && close === m.pointsClose && (!zoomed || !close || zoom === m.pointsZoom)) return;
     m.pointsZoom = zoom;
+    m.pointsClose = close;
     // Which are in the area: worked out when it changes, not when one zooms
     if (key !== m.pointsKey) {
       m.pointsKey = key;
@@ -505,13 +691,30 @@ Promising.builtins ||= {};
         if (!Array.isArray(list)) continue;
         let n = 0;
         for (const place of places(s, list)) {
-          const state = String(m.chosen[s.id]) === place.key ? 'chosen'
-            : !last || inside(last.feature, place.lat, place.lon) ? 'in' : 'out';
+          const state = String(m.chosen[s.id] ?? '') === place.key ? 'chosen'
+            : !last ? 'in' : belongs(place, last.layer, last.feature) ? (lit ? 'chosen' : 'in') : 'out';
           if (state !== 'out') n++;
           m.states.set(place, state);
         }
         if (last) m.counts[s.title ?? s.id] = n;
       }
+    }
+
+    const dots = [];
+    // Far out: a pixel or two, not to click; only the areas are
+    if (!close) {
+      for (const [s, list] of lists) {
+        if (!Array.isArray(list)) continue;
+        for (const place of places(s, list)) {
+          const state = m.states.get(place);
+          dots.push(new L.CircleMarker([place.lat, place.lon], {
+            renderer: m.canvas, pane: 'promising-points', interactive: state === 'chosen',
+            radius: state === 'chosen' ? 6 : 1.2, stroke: state === 'chosen', color: '#fff', weight: 2,
+            fillColor: state === 'out' ? '#6b7280' : '#c0392b', fillOpacity: state === 'out' ? 0.5 : 0.9,
+          }));
+        }
+      }
+      return swap(m, 'points', dots.length ? new L.LayerGroup(dots) : null);
     }
 
     const cells = new Map();
@@ -520,13 +723,11 @@ Promising.builtins ||= {};
       for (const place of places(s, list)) {
         const state = m.states.get(place);
         const p = m.leaflet.project([place.lat, place.lon], zoom);
-        const cell = state === 'chosen' ? 'chosen' : `${state} ${Math.floor(p.x / CELL)} ${Math.floor(p.y / CELL)}`;
+        const cell = `${state} ${Math.floor(p.x / CELL)} ${Math.floor(p.y / CELL)}`;
         if (!cells.has(cell)) cells.set(cell, { state, places: [] });
         cells.get(cell).places.push(place);
       }
     }
-
-    const dots = [];
     for (const { state, places } of cells.values()) {
       const names = H.el('span', { class: 'promising-map-names' }, places.slice(0, 6).map(p => H.el('span', p.name)),
         places.length > 6 ? H.el('span', `… ${places.length - 6} more`) : null);
@@ -556,10 +757,10 @@ Promising.builtins ||= {};
     swap(m, 'points', dots.length ? new L.LayerGroup(dots) : null);
   }
 
-  P.builtins.map = (vars, model) => {
+  P.builtins.map = (vars, model, raw) => {
     const id = String(vars.id || 'map');
     const m = maps[id] ||= create(id);
-    update(m, vars, model);
+    update(m, vars, model, raw);
     return m.el;
   };
 
@@ -571,5 +772,6 @@ Promising.builtins ||= {};
     }
     for (const m of Object.values(maps)) apply(m);
   });
+  addEventListener('resize', () => { for (const m of Object.values(maps)) if (m.el.isConnected) fit(m); });
 
 })();

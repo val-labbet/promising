@@ -33,7 +33,7 @@ The model is a plain object in five parts (docs/site.md):
                filter (what one wants to see, on every page: - filter: on a page, docs/filter.md),
                and the parameters a part of the structure declares (asked: [ - valdistrikt ])
   config     model.yaml, fixed while the site runs
-               site_name, login_page, time_min, time_max, panel …
+               site_name, login_page, filter_page, time_min, time_max, panel …
   provided   worked out by the system before every draw; never set by hand
                user, persons, time, axiom, dimension, start_page, parent_page,
                return_page, previous_page, previous_address, shared, backend, and what site.js derives
@@ -147,9 +147,11 @@ window.Promising ||= {};
   const startAsked = () => ({ page: null, user: null, structure: 'default', time: null, dimension: {},
     ...JSON.parse(JSON.stringify(modelFile().asked || {})), filter: P.filter_start() });
 
-  // The - filter: entries of the pages loaded, and the value each starts with
+  // The - filter: entries of the pages loaded (not those with to:, which change a page's own
+  // parameter), and the value each starts with
   P.filters = () => Object.entries(P.files).filter(([file]) => file.startsWith('pages/'))
-    .flatMap(([, content]) => P.records.all(content, 'filter')).filter(f => f.name !== undefined && f.name !== null);
+    .flatMap(([, content]) => P.records.all(content, 'filter'))
+    .filter(f => f.name !== undefined && f.name !== null && (f.to === undefined || f.to === null));
   P.filter_start = () => Object.fromEntries(P.filters().map(f => [String(f.name), f.value === undefined || f.value === null ? '' : String(f.value)]));
 
   // config, ui and site from model.yaml again, e.g. after it was edited
@@ -227,7 +229,8 @@ window.Promising ||= {};
     await Promise.all(P.shared_sources().map(s => P.load(P.shared_file(s.id))));
 
     // Load every page in the structure now, so search has something to search
-    await Promise.all(P.pages_in(P.structure()).concat(P.model.config.login_page).map(loadPage));
+    // and the page with the filter's entries (config.filter_page), whatever the structure
+    await Promise.all(P.pages_in(P.structure()).concat(P.model.config.login_page, P.model.config.filter_page ?? []).map(loadPage));
     // The filter starts with what its - filter: entries say, the address over it
     P.model.asked.filter = { ...P.filter_start(), ...P.model.asked.filter };
 
@@ -612,6 +615,13 @@ window.Promising ||= {};
   P.page_after = {};
 
   // - page: [] in the layout component draws the current page, with its title as h1 unless it has one
+  // Something on its way: a wheel that turns, shown only if it takes a while (promising.css).
+  //   - spinner:
+  //     - text: Hämtar vallokaler…
+  P.spinner = text => H.el('div', { class: 'promising-spinner', role: 'status', 'aria-label': text ? null : 'Loading' },
+    H.el('span', { class: 'promising-spinner-wheel', 'aria-hidden': 'true' }), text ? H.el('span', String(text)) : null);
+  P.builtins.spinner = vars => P.spinner(vars.text);
+
   P.builtins.page = (vars, model) => {
     const page = P.visible(model.asked.page, model);
     const content = P.local(page)?.content ?? P.page(page);

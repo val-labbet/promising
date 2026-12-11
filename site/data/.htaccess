@@ -1,0 +1,5 @@
+# Map layers are json; packed on the way when the server can (mod_deflate)
+AddType application/geo+json .geojson
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/json application/geo+json text/yaml application/x-yaml
+</IfModule>

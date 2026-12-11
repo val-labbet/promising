@@ -324,6 +324,12 @@ pre {
   background: var(--accent-light);
 }
 
+/* The item chosen, e.g. on the map */
+.funneling-link[data-open] {
+  background: var(--accent-light);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
 .funneling-link a {
   display: block;
   color: var(--accent);

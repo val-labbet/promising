@@ -29,6 +29,7 @@
             - asked:
               - valdistrikt
               - öppen
+              - visa: filter.visa
             - structure:
               - href: vallokal-uppgifter
               - title: Vallokal
@@ -159,6 +160,7 @@
       - asked:
         - valdistrikt
         - öppen
+        - visa: filter.visa
       - structure:
         - href: vallokal-uppgifter
         - title: Vallokal

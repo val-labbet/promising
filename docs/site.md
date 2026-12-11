@@ -107,6 +107,7 @@ A parameter can start from the filter when one arrives at the page: `- karta.lä
 |---|---|
 | `site_name` | after the page title in the browser tab |
 | `login_page` | shown instead of pages whose `requires` does not hold |
+| `filter_page` | the page with the filter's entries, loaded at the start whatever the structure ([filter.md](filter.md)) |
 | `time_min`, `time_max` | the ends of the timeline in the panel |
 | `panel` | the titles of the panel's sections, see [dimensions.md](dimensions.md) |
 

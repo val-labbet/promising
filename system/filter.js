@@ -10,13 +10,24 @@ see docs/filter.md. Each - filter: entry on a page is one value of it, and a fie
     - value: '1080'           what it starts with, on every page, before anyone changes it
     - in: kommuner            the choices: a source in data.yaml (areas: id and name; a list:
                               its key and name), or
-    - options: Ja, Nej        the choices as they are (a text field without in: or options:)
+    - options: Ja, Nej        the choices as they are (a text field without in: or options:);
+                              with a label each: - options: [ - tabell: Tabell, - karta: Karta ]
     - within: län             only the choices in what the filter län is (by län's key in data.yaml)
     - none: Alla              the choice of none (–)
     - reset: Återställ        the button back to value, when it is something else (↺)
+    - as: buttons             a button per choice instead of a list to choose from
 
 The entries are read from every page loaded, so the filter has its values before one has
 been to the page that has them.
+
+On another page, the same name with to: changes the page's own parameter, for a while,
+not the filter: what it says the page started with (- visa: filter.visa in the structure).
+Its title, choices and the rest come from the filter's entry, unless it says otherwise.
+
+  - filter:
+    - name: visa
+    - to: asked.visa
+    - as: buttons
 
 */
 
@@ -34,7 +45,12 @@ Promising.builtins ||= {};
   // The choices: [value, label], sorted by label
   function choices (vars, model)
   {
-    if (!blank(vars.options)) return words(vars.options).map(o => [o, o]);
+    if (!blank(vars.options)) {
+      const o = vars.options;
+      if (Array.isArray(o) && o.some(x => x && typeof x === 'object')) return o.flatMap(x => x && typeof x === 'object' ? Object.entries(x) : [[x, x]]).map(([v, l]) => [String(v), String(l)]);
+      if (o && typeof o === 'object' && !Array.isArray(o)) return Object.entries(o).map(([v, l]) => [String(v), String(l)]);
+      return words(o).map(x => [x, x]);
+    }
     if (blank(vars.in)) return null;
     const source = P.source(vars.in);
     const file = P.json_of(vars.in);
@@ -67,30 +83,40 @@ Promising.builtins ||= {};
     return found.sort((a, b) => a[1].localeCompare(b[1], 'sv'));
   }
 
-  P.builtins.filter = (vars, model) => {
-    if (blank(vars.name)) return H.el('p', { class: 'promising-missing' }, '[filter without name]');
-    const name = String(vars.name);
-    const path = 'asked.filter.' + name;
+  P.builtins.filter = (given, model) => {
+    if (blank(given.name)) return H.el('p', { class: 'promising-missing' }, '[filter without name]');
+    const name = String(given.name);
+    // Elsewhere, with to:: the filter's own entry gives the rest
+    const own = blank(given.to) ? null : P.filters().find(f => String(f.name) === name);
+    const vars = own ? { ...own, ...Object.fromEntries(Object.entries(given).filter(([, v]) => !blank(v))) } : given;
+    const path = own || !blank(given.to) ? String(given.to) : 'asked.filter.' + name;
     const value = String(H.get(model, path) ?? '');
-    const start = P.filter_start()[name] ?? '';
-    const id = 'filter-' + name;
+    // What reset goes back to: what the filter starts with, or on another page what the filter is
+    const start = blank(given.to) ? P.filter_start()[name] ?? '' : String(H.get(model, 'asked.filter.' + name) ?? '');
+    const id = 'filter-' + name + (blank(given.to) ? '' : '-here');
     // A filter that lies within this one is let go when this one changes (kommun within län)
     const change = event => {
-      for (const f of P.filters()) if (String(f.within ?? '') === name) H.set(P.model, 'asked.filter.' + f.name, '');
+      if (blank(given.to)) for (const f of P.filters()) if (String(f.within ?? '') === name) H.set(P.model, 'asked.filter.' + f.name, '');
       P.set(path, event.target.value);
     };
     const options = choices(vars, model);
-    const field = options
-      ? H.el('select', { id, onchange: change },
+    let field;
+    if (options && vars.as === 'buttons') {
+      field = H.el('div', { class: 'promising-filter-buttons', role: 'group', 'aria-labelledby': id },
+        options.map(([v, label]) => H.el('button', { type: 'button', 'aria-pressed': String(v === value),
+          onclick: () => change({ target: { value: v } }) }, label)));
+    } else if (options) {
+      field = H.el('select', { id, onchange: change },
         H.el('option', { value: '' }, String(vars.none ?? '–')),
         // A value not among the choices (yet) is still shown
         value && !options.some(([v]) => v === value) && H.el('option', { value, selected: true }, value),
-        options.map(([v, label]) => H.el('option', { value: v, selected: v === value }, label)))
-      : H.el('input', { id, type: 'text', value, onchange: change });
+        options.map(([v, label]) => H.el('option', { value: v, selected: v === value }, label)));
+    } else field = H.el('input', { id, type: 'text', value, onchange: change });
+    const buttons = options && vars.as === 'buttons';
     return H.el('div', { class: 'promising-filter' + (value !== start ? ' promising-filter-changed' : '') },
-      H.el('label', { for: id }, String(vars.title ?? name)),
+      H.el(buttons ? 'span' : 'label', buttons ? { id, class: 'promising-filter-title' } : { for: id }, String(vars.title ?? name)),
       field,
-      value !== start && H.el('button', { type: 'button', class: 'promising-filter-reset', title: start || String(vars.none ?? '–'),
+      value !== start && !buttons && H.el('button', { type: 'button', class: 'promising-filter-reset', title: start || String(vars.none ?? '–'),
         onclick: () => change({ target: { value: start } }) }, String(vars.reset ?? '↺')));
   };
 

@@ -15,7 +15,10 @@
   - reset: Återställ
 - filter:
   - name: visa
-  - title: Jag vill helst se
-  - options: Listor, Kartor
-  - value: Listor
-  - reset: Återställ
+  - title: Visa
+  - options:
+    - tabell: Tabell
+    - karta: Karta
+    - båda: Tabell och karta
+  - value: tabell
+  - as: buttons

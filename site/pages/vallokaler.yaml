@@ -1,15 +1,44 @@
 - p:
   - text: Vallokaler på valdagen, per län och kommun. Varje valdistrikt har en vallokal.
-- funneling-table:
-  - in: vallokaler
-  - by: LÄN, KOMMUN
-  - name: VALDISTRIKT
-  - label: LOKAL
-  - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
-  - open: asked.öppen
-  - total: Totalt
-  - item-page: vallokal-uppgifter
-  - item-param: valdistrikt
+- filter:
+  - name: visa
+  - to: asked.visa
+  - as: buttons
+- if:
+  - asked.visa in (karta, båda):
+    - map:
+      - layers: län, kommuner, valdistrikt
+      - points: vallokaler
+      - open: asked.öppen
+      - by: LÄN, KOMMUN
+      - all: Sverige
+      - search: Sök område eller vallokal
+      - fullscreen: true
+      - height: fill
+      - aside:
+        - if:
+          - asked.visa == båda:
+            - funneling-table:
+              - in: vallokaler
+              - by: LÄN, KOMMUN
+              - name: VALDISTRIKT
+              - label: LOKAL
+              - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
+              - open: asked.öppen
+              - total: Totalt
+              - item-page: vallokal-uppgifter
+              - item-param: valdistrikt
+  - else:
+    - funneling-table:
+      - in: vallokaler
+      - by: LÄN, KOMMUN
+      - name: VALDISTRIKT
+      - label: LOKAL
+      - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
+      - open: asked.öppen
+      - total: Totalt
+      - item-page: vallokal-uppgifter
+      - item-param: valdistrikt
 - button:
   - text: + Ny vallokal
   - to: asked.valdistrikt

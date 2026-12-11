@@ -50,12 +50,38 @@ Each `- filter:` entry on a page is one value of the filter, with a field to cha
 | `title` | the label; the name without it |
 | `value` | what it starts with, before anyone changes it; empty without it |
 | `in` | the choices, from a source in `meta/data.yaml`: areas give their id and name, a list its `key` (joined by `-`) and `name` |
-| `options` | the choices as they are, `Ja, Nej`; a text field without `in` or `options` |
+| `options` | the choices as they are, `Ja, Nej`, or with a label each: `- options: [ - tabell: Tabell, - karta: Karta ]`; a text field without `in` or `options` |
 | `within` | only the choices in what another filter is: kommuner whose `Länskod` (the `key` of the source `län`) is `filter.län`. It names a filter that is also a source. When that filter changes, this one is let go |
 | `none` | the text of choosing none (`–`) |
 | `reset` | the button back to `value`, shown when it is something else (`↺`) |
+| `as` | `buttons`: a button per choice instead of a list |
 
-The entries are read from every page loaded when the site starts, so the filter has its values before one has been to the page that has them. The address holds only what differs from `value`; one emptied is `filter.visa=none`.
+The page with the entries is `config.filter_page` in `model.yaml` (`filter`), loaded when the site starts whatever the structure; the entries are read from every page loaded, so the filter has its values before one has been to the page that has them. The address holds only what differs from `value`; one emptied is `filter.visa=none`.
+
+## Changing it on a page, for a while
+
+The same name with `to:` changes the page's own parameter instead, not the filter. Its title, choices and the rest come from the filter's entry. The vallokaler page shows the table, the map or both, starting with what the filter says:
+
+```yaml
+# structures.yaml
+- asked:
+  - valdistrikt
+  - öppen
+  - visa: filter.visa
+```
+
+```yaml
+# pages/vallokaler.yaml
+- filter:
+  - name: visa
+  - to: asked.visa
+  - as: buttons
+- if:
+  - asked.visa in (karta, båda):
+    - map: …
+  - else:
+    - funneling-table: …
+```
 
 ## Later
 

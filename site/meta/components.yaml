@@ -229,6 +229,7 @@
               - tr:
                 - class: funneling-link funneling-{r.level}
                 - data-progress: null
+                - data-open: '{r.open}'
                 - th:
                   - text: '{r.name}'
                 - td:
@@ -239,6 +240,7 @@
               - tr:
                 - class: funneling-link funneling-{r.level}
                 - data-progress: null
+                - data-open: '{r.open}'
                 - th:
                   - colspan: '2'
                   - a:

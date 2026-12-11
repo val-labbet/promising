@@ -6,6 +6,10 @@
   - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
   - name: LOKAL
   - point: LATITUD, LONGITUD
+  - areas:
+    - län: LÄNSKOD
+    - kommuner: LÄNSKOD, KOMMUNKOD
+    - valdistrikt: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
 - source:
   - id: röstningslokaler
   - title: Röstningslokaler
@@ -14,6 +18,9 @@
   - key: LÄNSKOD, KOMMUNKOD, LOKAL, GATUADRESS
   - name: LOKAL
   - point: LATITUD, LONGITUD
+  - areas:
+    - län: LÄNSKOD
+    - kommuner: LÄNSKOD, KOMMUNKOD
 - source:
   - id: utlandsmyndigheter
   - title: Utlandsmyndigheter

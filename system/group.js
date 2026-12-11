@@ -22,7 +22,7 @@ The tree, and every row in it:
     .count          the items in the row
     .items          the items themselves
     .groups         the rows one level in; in the last group, the items
-    .open           true when the row is open
+    .open           true when the row is open (an item: when open.item is its id)
     .toggle         the model path that holds the open row of this level
     .data           an item: the item itself
     .label          an item: its label field, or null
@@ -94,7 +94,7 @@ Promising.builtins ||= {};
   function rows (items, by, level, spec)
   {
     if (!by.length) {
-      const toggle = `${spec.open}.${fields(spec.key || spec.name)[0] || 'item'}`;
+      const toggle = `${spec.open}.item`;
       const open = H.get(P.model, toggle);
       return sorted(items.map(item => {
         const id = idOf(item, spec.key || spec.name);
