@@ -3,3 +3,8 @@ AddType application/geo+json .geojson
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE application/json application/geo+json text/yaml application/x-yaml
 </IfModule>
+# The browser asks every time whether a file has changed (a quick "not modified" when it
+# has not), so new data is seen at once, e.g. map layers made again
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+</IfModule>

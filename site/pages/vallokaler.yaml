@@ -1,44 +1,40 @@
 - p:
-  - text: Vallokaler på valdagen, per län och kommun. Varje valdistrikt har en vallokal.
+  - text: Vallokaler på valdagen, per län och kommun. Varje valdistrikt har en vallokal. Håll in skift för att markera flera.
 - filter:
   - name: visa
   - to: asked.visa
   - as: buttons
-- if:
-  - asked.visa in (karta, båda):
-    - map:
-      - layers: län, kommuner, valdistrikt
-      - points: vallokaler
-      - open: asked.öppen
-      - by: LÄN, KOMMUN
-      - all: Sverige
-      - search: Sök område eller vallokal
-      - fullscreen: true
-      - height: fill
-      - aside:
-        - if:
-          - asked.visa == båda:
-            - funneling-table:
-              - in: vallokaler
-              - by: LÄN, KOMMUN
-              - name: VALDISTRIKT
-              - label: LOKAL
-              - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
-              - open: asked.öppen
-              - total: Totalt
-              - item-page: vallokal-uppgifter
-              - item-param: valdistrikt
-  - else:
-    - funneling-table:
-      - in: vallokaler
-      - by: LÄN, KOMMUN
-      - name: VALDISTRIKT
-      - label: LOKAL
-      - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
-      - open: asked.öppen
-      - total: Totalt
-      - item-page: vallokal-uppgifter
-      - item-param: valdistrikt
+- map:
+  - at: asked.karta
+  - layers: rike, län, kommuner, valdistrikt
+  - points: vallokaler
+  - cluster: false
+  - all: Hela landet
+  - legend: true
+  - search: asked.sök
+  - placeholder: Sök område eller vallokal
+  - search-min: 3
+  - search-hint: Skriv {n} tecken till, eller tryck Enter
+  - item-page: vallokal-uppgifter
+  - item-param: valdistrikt
+  - item-info:
+    - ADRESS1: Adress
+    - ADRESS2: Adress
+    - TILLGÄNGL: Tillgänglighet
+    - VALDAG: Valdag
+    - ÖPPETTID: Öppet
+  - item-link: Mer om vallokalen
+  - home:
+    - län: asked.filter.län
+    - kommuner: asked.filter.kommun
+  - around:
+    - län: asked.filter.län-runt
+    - kommuner: asked.filter.kommun-runt
+  - legend-if: asked.visa in (tabell)
+  - map-if: asked.visa in (karta)
+  - search-if: asked.visa in (sök)
+  - fullscreen: true
+  - height: fill
 - button:
   - text: + Ny vallokal
   - to: asked.valdistrikt

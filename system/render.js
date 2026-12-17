@@ -196,9 +196,11 @@ Promising.render = (() => {
   // provided.dimension in (V, P, L)   one of provided.dimension.V, .P and .L is true
   // user.kommun in (Lund, Malmö) the value is one of them
   // user.roller in (rm, vd)      the list holds one of them
+  // asked.visa in (karta)        so does a text of several, with commas: tabell,karta
   function within (value, items)
   {
     if (isMap(value)) return items.some(item => truthy(value[item]));
+    if (typeof value === 'string' && value.includes(',')) value = value.split(',').map(v => v.trim());
     if (Array.isArray(value)) return value.some(v => items.some(item => compare(v, '==', item)));
     return items.some(item => compare(value, '==', item));
   }

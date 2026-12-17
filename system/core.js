@@ -109,6 +109,21 @@ window.Promising ||= {};
     const file = P.source(where)?.file;
     return typeof file === 'string' && JSON_FILE.test(file) ? file : null;
   };
+  // A source's areas: which area of each map layer an item is in, by its fields:
+  // { län: ['LÄNSKOD'], kommuner: ['LÄNSKOD', 'KOMMUNKOD'] }
+  const fieldsOf = v => [].concat(v ?? []).flatMap(x => String(x).split(',')).map(s => s.trim()).filter(Boolean);
+  P.areas_of = source => {
+    const given = source?.areas;
+    const pairs = Array.isArray(given) ? given.flatMap(e => e && typeof e === 'object' ? Object.entries(e) : [])
+      : given && typeof given === 'object' ? Object.entries(given) : [];
+    return Object.fromEntries(pairs.map(([layer, fields]) => [layer, fieldsOf(fields)]));
+  };
+  // The id of the area of a layer (a source with area: true, or its id) an item is in: its
+  // fields' values joined (1082); null when the source does not say
+  P.area_of = (source, item, layer) => {
+    const fields = P.areas_of(source)[layer?.id ?? layer];
+    return fields?.length ? fields.map(k => item?.[k] ?? '').join('') : null;
+  };
   // The sources everyone adds entries to (shared: true), and the file of one: data/incidenter.yaml
   P.shared_sources = () => Object.values(P.sources).filter(s => s.shared && s.file);
   P.shared_file = name => P.data_file(P.source(name)?.file ?? (String(name).endsWith('.yaml') ? name : name + '.yaml'));
@@ -149,10 +164,23 @@ window.Promising ||= {};
 
   // The - filter: entries of the pages loaded (not those with to:, which change a page's own
   // parameter), and the value each starts with
+  // (also inside other elements, e.g. a div that puts two side by side)
+  const deep = (nodes, kind) => !Array.isArray(nodes) ? [] : [...P.records.all(nodes, kind),
+    ...nodes.flatMap(n => n && typeof n === 'object' && !Array.isArray(n) ? Object.entries(n).filter(([k]) => k !== kind).flatMap(([, v]) => deep(v, kind)) : [])];
   P.filters = () => Object.entries(P.files).filter(([file]) => file.startsWith('pages/'))
-    .flatMap(([, content]) => P.records.all(content, 'filter'))
+    .flatMap(([, content]) => deep(content, 'filter'))
     .filter(f => f.name !== undefined && f.name !== null && (f.to === undefined || f.to === null));
-  P.filter_start = () => Object.fromEntries(P.filters().map(f => [String(f.name), f.value === undefined || f.value === null ? '' : String(f.value)]));
+  // A filter with from: starts with what the person logged in has there (- from: user.röstlängdsnr.län)
+  P.filter_start = () => {
+    const user = P.persons?.find(person => String(person.id) === String(P.model?.asked?.user));
+    return Object.fromEntries(P.filters().map(f => {
+      const own = f.from !== undefined && f.from !== null && user ? H.get({ user }, String(f.from).replace(/^provided\./, '')) : undefined;
+      const value = own !== undefined && own !== null && own !== '' ? own : f.value;
+      return [String(f.name), value === undefined || value === null ? '' : String(value)];
+    }));
+  };
+  // Who the filter was last started for: another one logged in, and it starts anew from them
+  let filterUser;
 
   // config, ui and site from model.yaml again, e.g. after it was edited
   function fromFile ()
@@ -233,6 +261,7 @@ window.Promising ||= {};
     await Promise.all(P.pages_in(P.structure()).concat(P.model.config.login_page, P.model.config.filter_page ?? []).map(loadPage));
     // The filter starts with what its - filter: entries say, the address over it
     P.model.asked.filter = { ...P.filter_start(), ...P.model.asked.filter };
+    filterUser = P.model.asked.user ?? null;
 
     P.router = H.router({
       param: 'page',
@@ -256,7 +285,7 @@ window.Promising ||= {};
         }
         const from = a.page;
         prune(a, from, page, given);
-        seed(a, from, page, given);
+        await seed(a, from, page, given);
         given = {};
         a.page = page;
         P.model.ui.menu_open = false;
@@ -275,19 +304,26 @@ window.Promising ||= {};
   // The parameters of asked a page keeps besides the global ones: those declared with asked: on
   // the page or a page above it in the structure, e.g. - asked: [ - valdistrikt, - öppen ].
   // Each belongs to the page that declares it: { valdistrikt: 'vallokaler', öppen: 'vallokaler' }
-  // An entry can say where the parameter starts, from the filter: - karta.län: filter.län
+  // An entry can say where the parameter starts, from the filter: - karta.län: filter.län,
+  // or looked up in a source: - öppen.LÄN: [ - from: filter.län, - in: vallokaler, - as: LÄN ]
   const top = key => String(key).split('.')[0];
   const declared = s => [].concat(s.asked ?? []).flatMap(entry => entry !== null && typeof entry === 'object'
     ? Object.entries(entry) : [[String(entry), null]]);
+  const lookup = spec => {
+    if (spec === null || spec === undefined) return null;
+    if (typeof spec !== 'object') return { from: String(spec) };
+    const o = Array.isArray(spec) ? Object.assign({}, ...spec.filter(e => e && typeof e === 'object')) : spec;
+    return o.from ? { ...o, from: String(o.from) } : null;
+  };
   P.asked_on = page => {
     const owners = {};
     for (const s of P.locate(page) || []) for (const [name] of declared(s)) owners[top(name)] = s.href;
     return owners;
   };
-  // Where the parameters of a page start: { 'karta.län': 'filter.län' }
+  // Where the parameters of a page start: { 'karta.län': { from: 'filter.län' } }
   P.asked_from = page => {
     const from = {};
-    for (const s of P.locate(page) || []) for (const [name, source] of declared(s)) if (source) from[name] = String(source);
+    for (const s of P.locate(page) || []) for (const [name, spec] of declared(s)) if (lookup(spec)) from[name] = lookup(spec);
     return from;
   };
 
@@ -310,15 +346,39 @@ window.Promising ||= {};
   // Arriving at a page: its parameters start from the filter (asked.filter), unless they came
   // along from the page one was on or the address gives them. Changed on the page they last
   // until one leaves it; the filter itself is changed on the page with its - filter: entries.
-  function seed (asked, from, to, given = {})
+  async function seed (asked, from, to, given = {})
   {
     const kept = new Set(from ? shared(from, to) : []);
     const named = new Set(Object.keys(given).map(top));
-    for (const [path, source] of Object.entries(P.asked_from(to))) {
+    for (const [path, spec] of Object.entries(P.asked_from(to))) {
       if (kept.has(top(path)) || named.has(top(path))) continue;
-      const value = H.get(asked, source);
-      if (value !== undefined && value !== null && value !== '') H.set(asked, path, value);
+      const value = H.get(asked, spec.from);
+      if (value === undefined || value === null || value === '') continue;
+      if (!spec.in) {
+        H.set(asked, path, value);
+        continue;
+      }
+      const found = await translate(spec, value);
+      if (found !== undefined && found !== null && found !== '') H.set(asked, path, found);
     }
+  }
+
+  // A filter's value as something else, from a source: the first item in the filter's area
+  // (filter.län is a län by its - in: län, found by the source's areas:), and its field as:.
+  // Without areas for that layer, an item whose match: fields joined are the value.
+  async function translate (spec, value)
+  {
+    const source = P.source(spec.in);
+    const file = P.json_of(spec.in);
+    const items = file ? await P.json(file) : null;
+    if (!Array.isArray(items)) return null;
+    const name = String(spec.from).replace(/^filter\./, '');
+    const layer = P.filters().find(f => String(f.name) === name)?.in;
+    const match = fieldsOf(spec.match);
+    const item = items.find(i => match.length
+      ? match.map(k => i[k] ?? '').join('') === String(value)
+      : P.area_of(source, i, layer) === String(value));
+    return item ? (spec.as ? item[spec.as] : value) : null;
   }
 
   // An object as dotted keys: { öppen: { LÄN: 'Skåne län' } } → { 'öppen.LÄN': 'Skåne län' }
@@ -468,6 +528,12 @@ window.Promising ||= {};
   {
     const a = m.asked;
     const p = m.provided ||= {};
+    // Logged in or out: the filters with from: start from the person (only for the real model)
+    if (m === P.model && filterUser !== undefined && (a.user ?? null) !== filterUser) {
+      filterUser = a.user ?? null;
+      const start = P.filter_start();
+      for (const f of P.filters()) if (f.from !== undefined && f.from !== null) H.set(a, 'filter.' + f.name, start[String(f.name)]);
+    }
     p.time = a.time || new Date().toISOString();
     p.persons = P.persons;
     p.user = P.persons.find(person => String(person.id) === String(a.user)) || null;
@@ -667,7 +733,14 @@ window.Promising ||= {};
     const scroll = window.scrollY;
     const layout = P.components.layout ? [{ layout: [] }] : [{ page: [] }];
     const drawn = P.render.watch(() => P.render.nodes(layout, m));
+    // An element that is drawn again (a map's search field) keeps the focus, and where one types
+    const active = document.activeElement;
+    const typing = active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
     H.mount(root, drawn.result);
+    if (active && active !== document.body && active.isConnected && document.activeElement !== active) {
+      active.focus({ preventScroll: true });
+      if (typing) try { active.setSelectionRange(...typing); } catch { /* not a text field */ }
+    }
     P.read = drawn.read;
 
     const page = m.asked.page;

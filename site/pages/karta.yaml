@@ -4,6 +4,8 @@
   - at: asked.karta
   - layers: län, kommuner, kommunvalkretsar, valdistrikt
   - points: vallokaler
+  - cluster: false
   - all: Sverige
-  - search: Sök område
+  - search: asked.sök
+  - placeholder: Sök område eller vallokal
   - fullscreen: true

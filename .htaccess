@@ -1,0 +1,5 @@
+# Everything is asked for again each time, and answered 304 when it has not changed, so a
+# browser never runs yesterday's map.js or reads yesterday's page (data/ says the same)
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+</IfModule>

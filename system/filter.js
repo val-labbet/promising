@@ -16,6 +16,8 @@ see docs/filter.md. Each - filter: entry on a page is one value of it, and a fie
     - none: Alla              the choice of none (–)
     - reset: Återställ        the button back to value, when it is something else (↺)
     - as: buttons             a button per choice instead of a list to choose from
+    - multiple: true          with buttons: any of them, each on or off (the value: tabell,sök)
+    - placeholder: Sök…       a text field's text while it is empty
 
 The entries are read from every page loaded, so the filter has its values before one has
 been to the page that has them.
@@ -101,17 +103,21 @@ Promising.builtins ||= {};
     };
     const options = choices(vars, model);
     let field;
+    const multiple = vars.multiple === true || vars.multiple === 'true';
     if (options && vars.as === 'buttons') {
+      // Several: each choice on or off, in the order of the choices
+      const on = multiple ? words(value) : [value];
+      const flip = v => options.map(([o]) => o).filter(o => (o === v) !== on.includes(o)).join(',');
       field = H.el('div', { class: 'promising-filter-buttons', role: 'group', 'aria-labelledby': id },
-        options.map(([v, label]) => H.el('button', { type: 'button', 'aria-pressed': String(v === value),
-          onclick: () => change({ target: { value: v } }) }, label)));
+        options.map(([v, label]) => H.el('button', { type: 'button', 'aria-pressed': String(on.includes(v)),
+          onclick: () => change({ target: { value: multiple ? flip(v) : v } }) }, label)));
     } else if (options) {
       field = H.el('select', { id, onchange: change },
         H.el('option', { value: '' }, String(vars.none ?? '–')),
         // A value not among the choices (yet) is still shown
         value && !options.some(([v]) => v === value) && H.el('option', { value, selected: true }, value),
         options.map(([v, label]) => H.el('option', { value: v, selected: v === value }, label)));
-    } else field = H.el('input', { id, type: 'text', value, onchange: change });
+    } else field = H.el('input', { id, type: 'search', value, placeholder: blank(vars.placeholder) ? null : String(vars.placeholder), onchange: change });
     const buttons = options && vars.as === 'buttons';
     return H.el('div', { class: 'promising-filter' + (value !== start ? ' promising-filter-changed' : '') },
       H.el(buttons ? 'span' : 'label', buttons ? { id, class: 'promising-filter-title' } : { for: id }, String(vars.title ?? name)),

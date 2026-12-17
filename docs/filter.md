@@ -20,6 +20,22 @@ A page's own parameters can start from the filter. Where the structure declares 
 - **For a while:** changed on the page (another kommun on the map), it lasts while one is on the page and the pages below it that share the parameter.
 - **Leaving:** the parameter is gone as before, and the next time one arrives it starts from the filter again.
 - **Not over what was given:** a link or the back button that gives `karta.…` in the address goes there, not to the filter.
+- **Looked up:** a filter's value can be made into what the page needs, from a source. A table that opens rows by name (`Blekinge län`), when the filter has the code (`10`):
+
+  ```yaml
+  - asked:
+    - öppen
+    - öppen.LÄN:
+      - from: filter.län
+      - in: vallokaler
+      - as: LÄN
+    - öppen.KOMMUN:
+      - from: filter.kommun
+      - in: vallokaler
+      - as: KOMMUN
+  ```
+
+  The first item of `in` that lies in the filter's area gives its field `as`. Which area an item lies in is what the source's `areas:` in `meta/data.yaml` says, for the layer the filter chooses from (`filter.län` has `- in: län`). Without `areas:` for it, `- match: LÄNSKOD, KOMMUNKOD` names the fields whose values joined are the filter's value.
 - **The pages need not know:** they read `asked.karta` as before. A page can also read the filter itself: `- if: [ - asked.filter.visa == Kartor: … ]`.
 
 ## The filter page
@@ -38,10 +54,19 @@ Each `- filter:` entry on a page is one value of the filter, with a field to cha
   - in: kommuner
   - within: län
 - filter:
+  - name: sök
+  - title: Sök
+  - placeholder: Ett namn, eller en del av det
+- filter:
   - name: visa
-  - title: Jag vill helst se
-  - options: Listor, Kartor
-  - value: Listor
+  - title: Visa
+  - options:
+    - tabell: Tabell
+    - karta: Karta
+    - sök: Sök
+  - value: tabell,sök
+  - as: buttons
+  - multiple: true
 ```
 
 | | |
@@ -51,23 +76,50 @@ Each `- filter:` entry on a page is one value of the filter, with a field to cha
 | `value` | what it starts with, before anyone changes it; empty without it |
 | `in` | the choices, from a source in `meta/data.yaml`: areas give their id and name, a list its `key` (joined by `-`) and `name` |
 | `options` | the choices as they are, `Ja, Nej`, or with a label each: `- options: [ - tabell: Tabell, - karta: Karta ]`; a text field without `in` or `options` |
+| `from` | where it starts for the person logged in: `user.röstlängdsnr.kommun`. Logging in, or out, starts it anew |
 | `within` | only the choices in what another filter is: kommuner whose `Länskod` (the `key` of the source `län`) is `filter.län`. It names a filter that is also a source. When that filter changes, this one is let go |
 | `none` | the text of choosing none (`–`) |
 | `reset` | the button back to `value`, shown when it is something else (`↺`) |
 | `as` | `buttons`: a button per choice instead of a list |
+| `multiple` | with `buttons`: each choice on or off, any of them; the value is those on, in the order of the choices, with commas: `tabell,sök` (`asked.visa in (karta)` asks for one) |
+| `placeholder` | a text field's text while it is empty |
+
+Entries may stand inside other elements, e.g. a `div` that puts a filter and how much to see around it side by side:
+
+```yaml
+- div:
+  - class: filter-rad
+  - filter:
+    - name: kommun
+    - in: kommuner
+    - from: user.röstlängdsnr.kommun
+  - filter:
+    - name: kommun-runt
+    - title: Runt kommunen
+    - options:
+      - solo: Bara det (bubbla)
+      - spotlight: Vägen dit (spotlight)
+      - beacon: Allt, mitt utmärkt (fyr)
+    - value: beacon
+```
+
+The map reads them as `home` and `around` ([map.md](map.md)).
 
 The page with the entries is `config.filter_page` in `model.yaml` (`filter`), loaded when the site starts whatever the structure; the entries are read from every page loaded, so the filter has its values before one has been to the page that has them. The address holds only what differs from `value`; one emptied is `filter.visa=none`.
 
 ## Changing it on a page, for a while
 
-The same name with `to:` changes the page's own parameter instead, not the filter. Its title, choices and the rest come from the filter's entry. The vallokaler page shows the table, the map or both, starting with what the filter says:
+The same name with `to:` changes the page's own parameter instead, not the filter. Its title, choices and the rest come from the filter's entry. The vallokaler page shows the table, the map and the search field, any of them, starting with what the filter says, and the search starts with the filter's text:
 
 ```yaml
 # structures.yaml
 - asked:
   - valdistrikt
-  - öppen
+  - karta
+  - karta.län: filter.län
+  - karta.kommuner: filter.kommun
   - visa: filter.visa
+  - sök: filter.sök
 ```
 
 ```yaml
@@ -76,11 +128,12 @@ The same name with `to:` changes the page's own parameter instead, not the filte
   - name: visa
   - to: asked.visa
   - as: buttons
-- if:
-  - asked.visa in (karta, båda):
-    - map: …
-  - else:
-    - funneling-table: …
+- map:
+  - search: asked.sök
+  - legend-if: asked.visa in (tabell)
+  - map-if: asked.visa in (karta)
+  - search-if: asked.visa in (sök)
+  - …
 ```
 
 ## Later

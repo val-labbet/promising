@@ -94,7 +94,7 @@ The first branch whose condition is true is drawn. A path is true unless it is e
       - text: Du får inte rösta i riksdagsvalet.
 ```
 
-`in` asks for one of several: one of the dimensions, one of the values, or a list holding one of them.
+`in` asks for one of several: one of the dimensions, one of the values, or a list holding one of them. A text with commas is a list: `asked.visa in (karta)` is true for `tabell,karta` (a filter with `multiple: true`).
 
 ```yaml
 - if:

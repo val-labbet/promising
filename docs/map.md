@@ -1,89 +1,125 @@
 # The map
 
-`- map:` draws areas one goes into, a level at a time, and points on them, on a background map. The areas and points are sources in `meta/data.yaml` (see [data.md](data.md)). [Leaflet](https://leafletjs.com) 2.0.0-beta.6 draws it, from `system/lib/leaflet/`.
+`- map:` draws areas one goes into, a level at a time, and points on them, on a background map, with a table of the same areas beside it: its legend. The areas and points are sources in `meta/data.yaml` (see [data.md](data.md)). [Leaflet](https://leafletjs.com) 2.0.0-beta.6 draws it, from `system/lib/leaflet/`.
 
 ```yaml
 - map:
   - at: asked.karta
-  - layers: län, kommuner, kommunvalkretsar, valdistrikt
+  - layers: rike, län, kommuner, valdistrikt
   - points: vallokaler
-  - all: Sverige
-  - search: Sök område
+  - all: Hela landet
+  - legend: true
+  - search: asked.sök
+  - placeholder: Sök område eller vallokal
+  - search-min: 3
+  - item-page: vallokal-uppgifter
+  - item-param: valdistrikt
+  - item-info:
+    - ADRESS2: Adress
+    - ÖPPETTID: Öppet
+  - item-link: Mer om vallokalen
+  - home:
+    - län: asked.filter.län
+    - kommuner: asked.filter.kommun
+  - around:
+    - län: asked.filter.län-runt
+    - kommuner: asked.filter.kommun-runt
   - fullscreen: true
+  - height: fill
 ```
+
+It is the same on any page: the parameters say what it shows, and nothing else is needed.
 
 | | |
 |---|---|
-| `layers` | sources with `area: true`, the outermost first |
+| `layers` | sources with `area: true`, the outermost first. One with a single area (`rike`) is the whole, marked from the start |
 | `points` | sources with `point:`, the layer at the bottom: always shown, each can be switched off under the map |
-| `at` | where what is chosen is kept: `{ län: '10', kommuner: '1080' }`; `ui.map.<id>` without it |
-| `all` | the name of the top in the trail above the map (*All*) |
-| `search` | a field that finds areas of every layer, and points, by name; its text is the placeholder |
-| `fullscreen` | a button for the browser's full screen: the map from edge to edge, the trail, search and the rest on top of it |
+| `cluster` | `false`: points close to each other lie on each other; without it they become one, with how many they are |
+| `at` | where what is marked is kept: `{ län: '10', kommuner: '1080' }`; `ui.map.<id>` without it |
+| `all` | the name of the top: the legend's first row and the trail's first step (*All*) |
+| `legend` | `true`: the table of the areas, on the map at the left, scrolled on its own; see below |
+| `search` | where the text of a search field is kept (`asked.sök`); the field filters the legend and the map. None without it |
+| `placeholder` | the field's text while it is empty |
+| `search-min`, `search-hint` | how many letters before it searches (1), and what it says until then: `Skriv {n} tecken till`. Enter searches anyway |
+| `item-page`, `item-param` | a point's page, linked from its row in the legend, with its key (`?valdistrikt=10/82/0512`) |
+| `item-info`, `item-link` | what the row of a point chosen tells: its fields, each with a label (`- ADRESS2: Adress`), and the text of the link to its page |
+| `home` | one's own area of each layer, where it is in the model: `- län: asked.filter.län`. Its rows have a ★ |
+| `around` | how much one sees around one's own area, for each layer, where it is in the model; see below |
+| `legend-if`, `map-if`, `search-if` | whether the legend, the map and the field are shown, as an `if:` says it: `asked.visa in (karta)`. Shown without them |
+| `fullscreen` | a button for the browser's full screen: the map from edge to edge, the rest on top of it |
 | `height` | `60vh` without it; `fill`: down to the bottom of the window |
-| `trail` | `false`: no trail above the map; none either with an `aside` |
-| `aside` | drawn on the map at the left, scrolled on its own, e.g. a table; see below |
-| `open`, `by` | follow a table's open rows instead of `at`; see below |
+| `trail` | `false`: no trail above the map; none either with the legend, which is the way back out |
 | `tiles` | the background, as tiles: `https://tile.openstreetmap.org/{z}/{x}/{y}.png` without it, `none` for none |
 | `attribution` | who made the background, shown in a corner (`© OpenStreetMap` for the default); written as text |
 | `id` | needed only with more than one map on a page |
 
-## Going in
+## Marked, its parts, and the rest
 
-- **Into an area:** clicking an area goes into it. The map glides there and shows the areas of the next layer that lie in it.
-- **Which areas lie in it:** a feature of the next layer whose property named by the chosen layer's `key` has the chosen area's id. A kommun lies in län `10` when its `Länskod` is `10`.
-- **One file per area:** a file named with `{…}` is filled from the chosen area: `geo/valdistrikt/{Kommunkod}.geojson`.
-- **Levels passed over:** a layer the area is not divided into is passed over. A kommun without kommunvalkretsar goes straight to its valdistrikt.
-- **Going out:** the trail above the map goes back out.
-- **Sideways:** the areas next to the way in stay, shaded. In a kommun one sees the other kommuner of its län and the other län, not their kommuner, and clicking one goes there. The area one is in has a white edge with a shadow; a chosen area of the last layer is lit up among its shaded neighbours.
+- **One is marked:** at first the whole (`all`). The marked area has a white outline on a dark one, outside its edge, a gap away (`--promising-mark-gap`), so the parts' colours along their edges are seen whole (the edge drawn twice as wide, and an svg `mask` hides the area and the gap), its parts (the areas of the next layer in it) are clear, each with a colour of its own along the inside of its edge, and the areas next to the way in are shaded, so one can go sideways. In a kommun one sees its valdistrikt, the other kommuner of its län and the other län, not their kommuner.
+- **Marking another:** clicking an area, on the map or in the legend, marks it. The map glides there.
+- **Several:** with shift (or ctrl, cmd) held, clicking one more of the same level marks it too, and clicking a marked one lets it go: `karta.kommuner=1080,1082`. Each has its parts, and the map shows them all.
+- **Which areas are its parts:** a feature of the next layer whose property named by the marked layer's `key` has the marked area's id. A kommun lies in län `10` when its `Länskod` is `10`.
+- **One file per area:** a file named with `{…}` is filled from the marked area: `geo/valdistrikt/{Kommunkod}.geojson`.
+- **Levels passed over:** a layer the area is not divided into is passed over, and so is a level of one area: Gotland's län goes straight to its valdistrikt.
+- **The colours along the edges:** each part's edge is drawn twice as wide in its colour, and an svg `clipPath` that uses the part's own path keeps only what is inside it. Two parts side by side have each its colour on its side of the border. The colours are `--promising-band-colours` hues round the colour circle, and areas that border on each other (share corners) get hues far apart: the one with the most neighbours first, each the hue farthest from its neighbours'. The same in the legend.
 - **Names:** each source's `name:` is the property shown as the area's name.
 - **Never past the world:** one cannot zoom out further than the world fills the frame, nor move past its edges.
 - **Moving freely:** drag to move the map, scroll or use + and − to zoom. A tooltip gives an area's or a point's name. The wheel zooms smoothly around the pointer, the way a click flies to an area; the map is drawn anew, and points grouped anew, only when it stops (Leaflet's own wheel zoom draws everything for every turn of the wheel).
+- **Room beside the legend:** what is marked is shown beside the legend, not under it, and again when the room changes: the legend shown or hidden, made wider, full screen.
+- **Coming back:** back on the page (from a vallokal's page), the map is where it was, and the legend scrolled as it was.
 - **One element:** the map keeps its element, and Leaflet's map in it, from one draw to the next. Moving it and typing in its search do not draw the page again. Leaflet is given what to show after each draw (`Promising.drawn`), when the element is on the page and has a size.
 
-## Points
+## One's own area, and how much around it
 
-- **Far out, dots:** until one is in the last layer (a kommun with its valdistrikt) or zoomed in close, the points are dots of a pixel or two, not to click; the areas are.
-- **Bright or shaded:** the points in the area one is in are bright, the others shaded. At the top all are bright.
-- **Which area a point is in:** what its source's `areas:` in `meta/data.yaml` says, by its fields (a vallokal belongs to its valdistrikt also when it lies outside it); without `areas:`, the areas whose outline it is inside. See [data.md](data.md).
-- **The last layer:** a chosen valdistrikt and its vallokal are lit up, and the map shows both.
-- **Going to a point:** clicking one goes into the areas it is in, all the way down, marks it and shows a few hundred metres around it. It is kept in the address too, under the source's id (`karta.vallokaler=10/80/0903`, its `key:` joined by `/`).
-- **Points on each other:** points closer than about 26 pixels become one circle with how many they are. Clicking it zooms in, or, when they are all at the same place (one school for three valdistrikt), goes to it. A tooltip lists the names.
+`home` says which area is one's own at each layer (the filter's län and kommun, from the person logged in), `around` how much one sees around it:
+
+| | |
+|---|---|
+| `solo` | only one's own area, as if the rest of the world were not there: the legend starts with it, the map shows nothing beside it, and only its points |
+| `spotlight` | one's own area and the way to it: a row for each area above it (Hela landet, the län), nothing beside them. Marking one above opens it as usual |
+| `beacon` | everything, as without it; one's own area has a ★ and the map starts there |
+
+With several, the deepest solo is the world, and a spotlight deeper in it is seen within it.
+
+## The legend
+
+The table beside the map has a row for each area the map shows, the same way:
+
+- **The top:** `all`, with how many points there are (with solo, one's own area).
+- **The way in:** each level's areas, sorted by name, the one gone into open with the next level inside it; the others shaded.
+- **The marked box:** the marked row, white and bold, and its parts below it, a little darker, in a box with a white edge, round corners and a shadow. Marked anew, the box goes to the top of the legend.
+- **A picture:** each row starts with a small square that looks like its area on the map: shaded, white, or with the part's colour along its edge.
+- **The last layer:** a row has its points, each a dot as on the map and its name. Clicking it goes to the point, as clicking it on the map does, and a row below tells about it (`item-info`) with a link to its page (`item-page`). A point in none of the parts (a vallokal of a valdistrikt there is no more) has a row of its own.
+- **The same look:** a row and its area have the same classes, `promising-marked`, `promising-part`, `promising-shaded`, `promising-hover` and `promising-dim`, and the same colours. How everything looks is in css variables in one `:root` block of `promising.css`, in groups: the mark (`--promising-mark-…`, `--promising-halo-…`), the veil outside (`--promising-veil-…`), the parts and their colours (`--promising-edge-…`, `--promising-band-…`, hue, saturation and lightness), the points (`--promising-point-…`: colours, how much they show, how big as one zooms, `cell` for those that become one), and the legend (`--promising-legend-…`, `--promising-swatch-…`, `--promising-dot-…`, `--promising-home`). A site overrides them in its own css. The map reads those for the points and the parts' colours when it draws them, so a change shows at the next draw (a zoom, a click).
+- **Pointing:** at a row lights up its area on the map, at an area its row; at a point in the legend, a ring around it on the map.
+- **Keys:** the marked row has the focus. Tab, or the arrows up and down, go from row to row, and the row with the focus is lit up on the map as when pointed at. Right (or Enter, space) marks it; left marks the one above it.
+- **Wider or narrower:** drag its right edge; double click for the default. The width is remembered in the browser.
+- **No scroll bar:** it scrolls with the wheel and the keys.
+- **Without the map** (`map-if` false) the legend is a table on the page, going in the same way.
 
 ## Search
 
-What is typed is looked for in the names of every layer and of the points: first what lies in the area one is in, then the rest, shaded. Choosing one goes there, from wherever one is. A layer with one file per area (valdistrikt) is searched in the files loaded so far. Enter takes the first, Escape empties the field.
+The field (`search:`) looks only in what is marked. While typing, it waits a moment, and until `search-min` letters (Enter searches anyway); a line runs under it while it works.
+
+- **With the legend** it keeps the parts whose names, or the names of what is in them (an area of a file that has come, a point), hold what was typed, opened as far as it is found; a few files more are fetched to look in. The rest of the legend stays as it is.
+- **Without the legend** it lists what is found, areas and points, under the field; choosing one goes there. Arrow down goes into the list.
+- **The map** dims the parts that do not hold it, and shows only the points that do.
+- **The model** gets the text when one stops typing, so it is in the address and starts from the filter's (`- sök: filter.sök` in the structure, see [filter.md](filter.md)). Escape empties it.
+
+## Points
+
+- **Under the areas:** the points lie at the bottom, seen through the clear parts and under the shade outside. A click near one, or pointing at it, goes through the areas to it: its name is shown instead of the area's.
+- **Far out, small:** until one is in the last layer (a kommun with its valdistrikt) or zoomed in close, the points are small dots, not to click; the areas are. They grow as one zooms in.
+- **Bright or shaded:** the points in the area one is in are bright, the others shaded. At the top all are bright.
+- **Which area a point is in:** what its source's `areas:` in `meta/data.yaml` says, by its fields (a vallokal belongs to its valdistrikt also when it lies outside it); without `areas:`, the areas whose outline it is inside. See [data.md](data.md).
+- **The last layer:** a marked valdistrikt and its vallokal are lit up, and the map shows both.
+- **Going to a point:** clicking one, on the map or in the legend, marks the areas it is in, all the way down, marks it and shows a few hundred metres around it. It is kept with the areas, under the source's id (`karta.vallokaler=10/80/0903`, its `key:` joined by `/`).
+- **On top:** the points of a marked valdistrikt (its vallokal) and the point chosen lie over everything, over the veil too, and are clicked before those under them.
+- **Points on each other:** with `cluster` (not `false`), points closer than about 26 pixels (`--promising-point-cell`) become one circle with how many they are. Clicking it zooms in, or, when they are all at the same place (one school for three valdistrikt), goes to it. A tooltip lists the names.
 
 ## While waiting
 
 A file on its way, or the areas of a point clicked, show a spinner on the map, if it takes a while (the builtin `- spinner:`, see [yaml.md](yaml.md)).
-
-## With a table
-
-A map can follow a table (`funneling-table` or `group`) instead of keeping its own place, and show it on itself:
-
-```yaml
-- map:
-  - layers: län, kommuner, valdistrikt
-  - points: vallokaler
-  - open: asked.öppen
-  - by: LÄN, KOMMUN
-  - height: fill
-  - aside:
-    - funneling-table:
-      - in: vallokaler
-      - by: LÄN, KOMMUN
-      - key: LÄNSKOD, KOMMUNKOD, VALDISTRIKTKOD
-      - open: asked.öppen
-      - …
-```
-
-- **One place for both:** the map reads and writes the table's open rows (`open`, the same as the table's). Opening Blekinge län in the table goes to Blekinge on the map; clicking Karlshamn on the map opens it in the table.
-- **Rows and layers:** each field in `by` is a layer, in order (LÄN is län, KOMMUN is kommuner), and the layer after them is the items': a valdistrikt opens its vallokal, `open.item` its key joined by `/` (`10/82/0512`). The table marks that row and the map lights up the valdistrikt and the vallokal.
-- **Names and codes:** the table opens rows by name (`Blekinge län`), the map by code (`10`). The point source's `areas:` in `meta/data.yaml` joins them: which fields of an item make the id of its area in each layer.
-- **What is missing:** an area no item is in (a valdistrikt without a vallokal in the list) cannot be opened from the map, and an item whose area is not among the map's (the vallokaler are from 2022, the valdistrikt from 2026: 267 of 6264) is shown as a point only.
-- **The aside:** drawn on the map at the left, as high as the map, scrolled on its own. The map shows what it goes to beside it, not under it, and the row chosen is scrolled into sight. With an aside there is no trail: the table is the way back out.
-- **Down to the bottom:** `height: fill` makes the map reach the bottom of the window, so the page ends with it.
 
 ## A place on the map in the address
 
@@ -99,13 +135,14 @@ With `at: asked.karta`, and `karta` declared on the page in the structure, the p
 
 `?page=karta&karta.län=10&karta.kommuner=1080`
 
-The map can start where the filter says, see [filter.md](filter.md):
+The map can start where the filter says, and the search with the filter's text, see [filter.md](filter.md):
 
 ```yaml
   - asked:
     - karta
     - karta.län: filter.län
     - karta.kommuner: filter.kommun
+    - sök: filter.sök
 ```
 
 ## The layers

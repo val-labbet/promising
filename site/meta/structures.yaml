@@ -28,8 +28,11 @@
             - title: Vallokaler
             - asked:
               - valdistrikt
-              - öppen
+              - karta
+              - karta.län: filter.län
+              - karta.kommuner: filter.kommun
               - visa: filter.visa
+              - sök: filter.sök
             - structure:
               - href: vallokal-uppgifter
               - title: Vallokal
@@ -159,8 +162,11 @@
       - icon: 🏫
       - asked:
         - valdistrikt
-        - öppen
+        - karta
+        - karta.län: filter.län
+        - karta.kommuner: filter.kommun
         - visa: filter.visa
+        - sök: filter.sök
       - structure:
         - href: vallokal-uppgifter
         - title: Vallokal
@@ -188,6 +194,7 @@
         - karta
         - karta.län: filter.län
         - karta.kommuner: filter.kommun
+        - sök: filter.sök
     - structure:
       - href: filter
       - title: Filter

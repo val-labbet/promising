@@ -1049,8 +1049,7 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   flex: 1 1 auto;
 }
 
-.promising-map-trail button,
-.promising-map-found button {
+.promising-map-trail button {
   border: 0;
   background: none;
   padding: 0;
@@ -1071,12 +1070,121 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   cursor: pointer;
 }
 
-/* What the search found lies over the map, below the field */
+.promising-map-stage {
+  position: relative;
+  height: var(--promising-map-height, 60vh);
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+/* Leaflet makes the frame position: relative */
+.promising-map-frame {
+  height: 100%;
+}
+
+/* The legend: on the map, at the left, scrolled on its own (without a bar) */
+.promising-map-aside {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  width: var(--promising-legend-width, min(24rem, 45%));
+  max-width: calc(100% - 5rem);
+  overflow: auto;
+  scrollbar-width: none;
+  background: var(--promising-veil-light);
+  border-radius: 6px;
+  box-shadow: 0 1px 8px rgb(0 0 0 / 0.3);
+}
+
+.promising-map-aside::-webkit-scrollbar {
+  display: none;
+}
+
+.promising-map-aside[hidden] {
+  display: none;
+}
+
+/* Its edge, to drag it wider or narrower */
+.promising-map-edge {
+  position: absolute;
+  top: 0.6rem;
+  bottom: 0.6rem;
+  left: calc(0.6rem + var(--promising-legend-width, min(24rem, 45%)) - 4px);
+  z-index: 1001;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.promising-map-edge:hover,
+.promising-map-resizing .promising-map-edge {
+  background: linear-gradient(to right, transparent 3px, var(--promising-part) 3px 5px, transparent 5px);
+}
+
+.promising-map-edge[hidden] {
+  display: none;
+}
+
+.promising-map-resizing {
+  user-select: none;
+}
+
+/* The search field, with what it says while one types too little, and what it finds */
+.promising-map-field {
+  position: relative;
+  flex: 0 1 18rem;
+}
+
+.promising-map-field .promising-map-search {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.promising-map-aside > .promising-map-field {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  padding: 0.45rem;
+  background: var(--promising-veil-light);
+}
+
+/* Searching: a line that runs under the field */
+.promising-map-search.promising-map-searching {
+  background-image: linear-gradient(90deg, transparent, var(--promising-part), transparent);
+  background-size: 40% 2px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  animation: promising-searching 0.6s linear infinite;
+}
+
+@keyframes promising-searching {
+  from { background-position: -40% 100%; }
+  to { background-position: 140% 100%; }
+}
+
+.promising-map-note {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.promising-map-note[hidden] {
+  display: none;
+}
+
+/* What the search finds without the legend: a list over the map, below the field */
 .promising-map-found {
   position: absolute;
+  left: 0;
   right: 0;
   top: 100%;
-  width: min(22rem, 100%);
+  z-index: 3;
   max-height: 50vh;
   overflow: auto;
   margin: 0.25rem 0 0;
@@ -1096,40 +1204,467 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   border-bottom: 1px solid #eee;
 }
 
+.promising-map-found button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent, #0055a5);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+
 .promising-map-found small {
   color: #666;
 }
 
-.promising-map-found .promising-map-outside {
+/* Without the map: the legend as a table on the page */
+.promising-map-nomap .promising-map-stage {
+  height: auto;
+  border: 0;
+  overflow: visible;
+}
+
+.promising-map-nomap .promising-map-frame {
+  display: none;
+}
+
+.promising-map-nomap .promising-map-aside {
+  position: static;
+  width: auto;
+  max-width: none;
+  overflow: visible;
+  box-shadow: none;
+}
+
+.promising-map-nomap > .promising-map-stage > .promising-spinner {
+  top: 3rem;
+}
+
+
+/* ── The areas, on the map and in the legend ───────────────────────────────
+   The same classes on an area (an svg path) and its row, with the same look:
+   what is marked white, its parts each with its colour, the rest shaded. */
+
+:root {
+  /* What is marked: a white outline outside it, a gap away, and a dark one beyond */
+  --promising-mark: #fff;
+  --promising-mark-width: 4px;
+  --promising-mark-gap: 0px;
+  --promising-halo: rgb(0 0 0 / 0.3);
+  --promising-halo-width: 1px;
+
+  /* Outside: a veil over the background, with a line along each edge */
+  --promising-veil: #1d2430;
+  --promising-veil-opacity: 0.3;
+  --promising-veil-hover-opacity: 0.18;
+  --promising-veil-line: #fff;
+  --promising-veil-line-width: 1px;
+  --promising-veil-line-opacity: 1;
+
+  /* The parts: clear, with a thin edge, and each its colour along the inside of it */
+  --promising-part: #1f5fbf;
+  --promising-edge: rgb(30 35 45 / 0.45);
+  --promising-edge-width: 1px;
+  --promising-part-hover-opacity: 0.12;
+  --promising-part-dim-opacity: 0.25;
+  --promising-band-width: 5px;
+  --promising-band-opacity: 0.3;
+  --promising-band-hover-opacity: 1;
+  --promising-band-dim-opacity: 0.06;
+  /* The parts' colours: this many hues round the colour circle from this one; neighbours
+     get hues far apart */
+  --promising-band-colours: 8;
+  --promising-band-hue: 210;
+  --promising-band-saturation: 70%;
+  --promising-band-lightness: 42%;
+
+  /* The points: colours, edge, how much they show, and how big (in pixels, growing by
+     growth for each zoom level from 8, between min and max; far out between far-min and
+     far-max); those closer than cell become one */
+  --promising-point: #c0392b;
+  --promising-point-out: #6b7280;
+  --promising-point-edge: #fff;
+  --promising-point-opacity: 0.95;
+  --promising-point-out-opacity: 0.55;
+  --promising-point-min: 2.5;
+  --promising-point-max: 11;
+  --promising-point-growth: 1.1;
+  --promising-point-chosen: 3;
+  --promising-point-out-scale: 0.7;
+  --promising-point-far-min: 0.8;
+  --promising-point-far-max: 2.5;
+  --promising-point-cell: 26;
+  /* A point pointed at in the legend: a ring around it on the map */
+  --promising-spot: #111;
+  --promising-spot-width: 3px;
+
+  --promising-hover-time: 0.12s;
+
+  /* The legend */
+  --promising-veil-light: #e3e6ea;
+  --promising-legend-font-size: 0.95rem;
+  --promising-legend-padding: 0.3rem 0.6rem;
+  --promising-legend-indent: 0.9rem;
+  --promising-legend-shaded-text: #3d434c;
+  --promising-legend-shaded-hover: rgb(255 255 255 / 0.45);
+  --promising-legend-number: #555;
+  --promising-legend-dim-text: #777;
+  /* The box of the marked row and its parts */
+  --promising-legend-box-edge: #fff;
+  --promising-legend-box-edge-width: 3px;
+  --promising-legend-box-radius: 8px;
+  --promising-legend-box-shadow: 0 2px 10px rgb(0 0 0 / 0.3);
+  --promising-legend-box-margin: 0.4rem 0.35rem;
+  --promising-legend-marked: #fff;
+  --promising-legend-marked-text: #000;
+  --promising-legend-part: #f1f2f4;
+  --promising-legend-part-line: #e2e4e8;
+  --promising-legend-part-hover: 14%;
+  /* The picture of a row's area */
+  --promising-swatch-size: 0.95rem;
+  --promising-swatch-radius: 3px;
+  --promising-swatch-band: 3px;
+  --promising-swatch-band-strength: 35%;
+  /* The dots, and one's own area */
+  --promising-dot-size: 9px;
+  --promising-dot-chosen-size: 13px;
+  --promising-home: '★';
+  --promising-home-colour: #b8860b;
+}
+
+/* On the map: shaded is a veil over the background; the parts are clear, with a thin edge,
+   and their colour along the inside of it; the marked one a white outline on a dark one */
+path.promising-area {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transition: fill-opacity var(--promising-hover-time), stroke-opacity var(--promising-hover-time);
+}
+
+path.promising-shaded {
+  stroke: var(--promising-veil-line);
+  stroke-width: var(--promising-veil-line-width);
+  stroke-opacity: var(--promising-veil-line-opacity);
+  fill: var(--promising-veil);
+  fill-opacity: var(--promising-veil-opacity);
+}
+
+path.promising-shaded.promising-hover {
+  fill-opacity: var(--promising-veil-hover-opacity);
+}
+
+path.promising-part {
+  stroke: var(--promising-edge);
+  stroke-width: var(--promising-edge-width);
+  fill: var(--promising-veil);
+  fill-opacity: 0;
+}
+
+path.promising-part.promising-hover {
+  fill-opacity: var(--promising-part-hover-opacity);
+}
+
+path.promising-part.promising-dim {
+  fill-opacity: var(--promising-part-dim-opacity);
+}
+
+path.promising-band {
+  stroke: var(--band, var(--promising-part));
+  stroke-width: calc(var(--promising-band-width) * 2);
+  stroke-opacity: var(--promising-band-opacity);
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+  transition: stroke-opacity var(--promising-hover-time);
+}
+
+path.promising-band.promising-hover {
+  stroke-opacity: var(--promising-band-hover-opacity);
+}
+
+path.promising-band.promising-dim {
+  stroke-opacity: var(--promising-band-dim-opacity);
+}
+
+/* A point pointed at through the areas over it: its name, not the area's */
+.promising-map-pointing,
+.promising-map-pointing .leaflet-interactive {
+  cursor: pointer;
+}
+
+.promising-map-pointing .leaflet-tooltip:not(.promising-map-pointtip) {
+  display: none;
+}
+
+/* The marked area: an outline outside its edge, a gap away from it (map.js masks the area
+   and the gap), the white the mark's width, and a dark one beyond it */
+path.promising-marked {
+  stroke: var(--promising-mark);
+  stroke-width: calc((var(--promising-mark-gap) + var(--promising-mark-width)) * 2);
+  stroke-linejoin: round;
+  fill: none;
+}
+
+path.promising-halo {
+  stroke: var(--promising-halo);
+  stroke-width: calc((var(--promising-mark-gap) + var(--promising-mark-width) + var(--promising-halo-width)) * 2);
+  stroke-linejoin: round;
+  fill: none;
+}
+
+/* What the outline leaves out: the area, and the gap around it */
+path.promising-outside-shape {
+  fill: #000;
+  stroke: #000;
+  stroke-width: calc(var(--promising-mark-gap) * 2);
+  stroke-linejoin: round;
+}
+
+path.promising-spot {
+  stroke: var(--promising-spot);
+  stroke-width: var(--promising-spot-width);
+  fill: none;
+}
+
+/* In the legend: what is shaded on a grey ground, the marked one and its parts in a white
+   box with a shadow, the marked row white and bold, its parts a little darker */
+.promising-map-legend {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--promising-legend-font-size);
+}
+
+.promising-map-legend,
+.promising-map-legend tbody {
+  display: block;
+}
+
+.promising-map-legend tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.promising-map-legend tr.promising-area {
+  cursor: pointer;
+}
+
+.promising-map-legend tr.promising-shaded,
+.promising-map-legend tr.promising-path {
+  color: var(--promising-legend-shaded-text);
+}
+
+.promising-map-legend tr.promising-shaded:hover,
+.promising-map-legend tr.promising-shaded.promising-hover,
+.promising-map-legend tr.promising-path.promising-hover {
+  background: var(--promising-legend-shaded-hover);
+}
+
+.promising-legend-group {
+  margin: var(--promising-legend-box-margin);
+  overflow: hidden;
+  border: var(--promising-legend-box-edge-width) solid var(--promising-legend-box-edge);
+  border-radius: var(--promising-legend-box-radius);
+  background: var(--promising-legend-marked);
+  box-shadow: var(--promising-legend-box-shadow);
+}
+
+.promising-map-legend tr.promising-marked {
+  cursor: default;
+  background: var(--promising-legend-marked);
+  color: var(--promising-legend-marked-text);
+  font-weight: 700;
+}
+
+.promising-map-legend tr.promising-part,
+.promising-map-legend tr.promising-found,
+.promising-map-legend tr.promising-legend-points {
+  background: var(--promising-legend-part);
+  border-top: 1px solid var(--promising-legend-part-line);
+}
+
+.promising-map-legend tr.promising-part.promising-hover,
+.promising-map-legend tr.promising-found.promising-hover {
+  background: color-mix(in srgb, var(--band, var(--promising-part)) var(--promising-legend-part-hover), #fff);
+}
+
+.promising-map-legend tr.promising-dim {
+  color: var(--promising-legend-dim-text);
+}
+
+.promising-map-legend th,
+.promising-map-legend td {
+  padding: var(--promising-legend-padding);
+  text-align: left;
+  font-weight: inherit;
+}
+
+.promising-map-legend th {
+  padding-left: calc(0.5rem + var(--depth, 0) * var(--promising-legend-indent));
+}
+
+.promising-map-legend td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--promising-legend-number);
+}
+
+/* The last layer: its points in the second column */
+.promising-map-legend tr.promising-legend-end {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.promising-map-legend tr.promising-legend-end td {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  text-align: left;
+}
+
+.promising-legend-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: inherit;
+}
+
+.promising-legend-name:focus-visible,
+.promising-legend-point:focus-visible {
+  outline: 2px solid var(--promising-part);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* One's own area */
+.promising-home .promising-legend-name::after {
+  content: var(--promising-home);
+  color: var(--promising-home-colour);
+  font-weight: normal;
+}
+
+/* The picture of a row's area, as it is on the map */
+.promising-swatch {
+  flex: none;
+  width: var(--promising-swatch-size);
+  height: var(--promising-swatch-size);
+  box-sizing: border-box;
+  border-radius: var(--promising-swatch-radius);
+}
+
+.promising-swatch.promising-shaded,
+.promising-swatch.promising-path {
+  background: color-mix(in srgb, var(--promising-veil) calc(var(--promising-veil-opacity) * 100%), #fff);
+  box-shadow: inset 0 0 0 1px var(--promising-veil-line);
+}
+
+.promising-swatch.promising-marked {
+  background: var(--promising-legend-marked);
+  box-shadow: 0 0 0 1.5px var(--promising-halo);
+}
+
+/* The part's colour along the inside of its edge, as faint as on the map; sharp when pointed at */
+.promising-swatch.promising-part,
+.promising-swatch.promising-found {
+  background: #fff;
+  box-shadow: inset 0 0 0 var(--promising-swatch-band) color-mix(in srgb, var(--band, var(--promising-part)) var(--promising-swatch-band-strength), #fff),
+    0 0 0 1px var(--promising-edge);
+}
+
+.promising-hover .promising-swatch.promising-part,
+.promising-hover .promising-swatch.promising-found {
+  box-shadow: inset 0 0 0 var(--promising-swatch-band) var(--band, var(--promising-part)), 0 0 0 1px var(--promising-edge);
+}
+
+/* A point: the dot it is on the map, and its name; chosen, a row below tells about it */
+.promising-legend-point {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.promising-legend-point:hover,
+.promising-legend-point.promising-hover {
+  text-decoration: underline;
+}
+
+.promising-legend-point.promising-chosen {
+  font-weight: 700;
+  color: var(--promising-legend-marked-text);
+}
+
+.promising-legend-point.promising-dim {
   opacity: 0.5;
 }
 
-.promising-map-stage {
-  position: relative;
-  height: var(--promising-map-height, 60vh);
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  overflow: hidden;
+.promising-dot {
+  flex: none;
+  width: var(--promising-dot-size);
+  height: var(--promising-dot-size);
+  border-radius: 50%;
+  background: var(--promising-point);
 }
 
-/* Leaflet makes the frame position: relative */
-.promising-map-frame {
-  height: 100%;
+.promising-chosen > .promising-dot {
+  width: var(--promising-dot-chosen-size);
+  height: var(--promising-dot-chosen-size);
 }
 
-/* What the map shows beside: on it, at the left, scrolled on its own */
-.promising-map-aside {
-  position: absolute;
-  top: 0.6rem;
-  left: 0.6rem;
-  bottom: 0.6rem;
-  z-index: 1000;
-  width: min(24rem, 45%);
-  overflow: auto;
-  padding: 0 0.6rem;
-  background: rgb(255 255 255 / 0.95);
-  border-radius: 4px;
-  box-shadow: 0 1px 8px rgb(0 0 0 / 0.3);
+.promising-map-legend tr.promising-legend-info {
+  display: block;
+  background: var(--promising-legend-marked);
+  border-top: 1px solid var(--promising-legend-part-line);
+}
+
+.promising-legend-info td {
+  display: block;
+  padding: 0.5rem 0.8rem 0.7rem 1.6rem;
+  text-align: left;
+  color: #222;
+}
+
+.promising-legend-info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.1rem 0.8rem;
+  margin: 0.3rem 0;
+}
+
+.promising-legend-info dl > div {
+  display: contents;
+}
+
+.promising-legend-info dt {
+  color: #666;
+}
+
+.promising-legend-info dd {
+  margin: 0;
+}
+
+.promising-legend-link {
+  color: var(--accent, #0055a5);
+}
+
+.promising-legend-link::after {
+  content: ' →';
+}
+
+.promising-legend-more td {
+  color: var(--promising-legend-dim-text);
 }
 
 .promising-map-aside[hidden] {
@@ -1147,14 +1682,6 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   border-radius: 50%;
 }
 
-.promising-map-area:hover {
-  fill-opacity: 0.45;
-}
-
-.promising-map-shaded:hover {
-  fill-opacity: 0.18;
-}
-
 .promising-map-names {
   display: flex;
   flex-direction: column;
@@ -1163,9 +1690,9 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
 .promising-map-cluster {
   display: grid;
   place-items: center;
-  border: 2px solid #fff;
+  border: 2px solid var(--promising-point-edge);
   border-radius: 50%;
-  background: #c0392b;
+  background: var(--promising-point);
   color: #fff;
   font: 600 11px/1 system-ui, sans-serif;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
@@ -1173,7 +1700,7 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
 }
 
 .promising-map-cluster.promising-map-out {
-  background: #6b7280;
+  background: var(--promising-point-out);
   opacity: 0.6;
 }
 
@@ -1213,8 +1740,9 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   border-radius: 0;
 }
 
-.promising-fullscreen:fullscreen .promising-map-aside {
-  top: 3.6rem;
+.promising-fullscreen:fullscreen .promising-map-aside,
+.promising-fullscreen:fullscreen .promising-map-edge {
+  top: 0.6rem;
 }
 
 .promising-fullscreen:fullscreen .promising-map-top {
@@ -1225,8 +1753,7 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   pointer-events: none;
 }
 
-.promising-fullscreen:fullscreen .promising-map-bar > *,
-.promising-fullscreen:fullscreen .promising-map-found {
+.promising-fullscreen:fullscreen .promising-map-bar > * {
   pointer-events: auto;
 }
 
