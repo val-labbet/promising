@@ -27,9 +27,8 @@
   - home:
     - län: asked.filter.län
     - kommuner: asked.filter.kommun
-  - around:
-    - län: asked.filter.län-runt
-    - kommuner: asked.filter.kommun-runt
+  - home-until: asked.filter.fokus
+  - around: asked.filter.utanför
   - legend-if: asked.visa in (tabell)
   - map-if: asked.visa in (karta)
   - search-if: asked.visa in (sök)

@@ -18,6 +18,11 @@ see docs/filter.md. Each - filter: entry on a page is one value of it, and a fie
     - as: buttons             a button per choice instead of a list to choose from
     - multiple: true          with buttons: any of them, each on or off (the value: tabell,sök)
     - placeholder: Sök…       a text field's text while it is empty
+    - hidden: true            no field: a value only, e.g. one that starts from the person (from:)
+
+A choice's label can name another filter's value, by its name: - kommuner: 'Min kommun: {kommun}'
+shows Min kommun: Sunne, and is left out while the filter kommun has no value. none: false
+leaves out the choice of none.
 
 The entries are read from every page loaded, so the filter has its values before one has
 been to the page that has them.
@@ -85,8 +90,25 @@ Promising.builtins ||= {};
     return found.sort((a, b) => a[1].localeCompare(b[1], 'sv'));
   }
 
+  // What another filter's value is called among its choices: filter kommun, 2181 → Sunne
+  function called (name, model)
+  {
+    const value = String(H.get(model, 'asked.filter.' + name) ?? '');
+    if (!value) return null;
+    const entry = P.filters().find(f => String(f.name) === name);
+    return (entry && choices(entry, model)?.find(([v]) => v === value)?.[1]) ?? value;
+  }
+
+  // Labels with {name} filled in from other filters; those whose filter has no value left out
+  const filled = (options, model) => options && options.flatMap(([v, label]) => {
+    let missing = false;
+    const text = label.replace(/\{([^{}]+)\}/g, (_, name) => called(name.trim(), model) ?? (missing = true, ''));
+    return missing ? [] : [[v, text]];
+  });
+
   P.builtins.filter = (given, model) => {
     if (blank(given.name)) return H.el('p', { class: 'promising-missing' }, '[filter without name]');
+    if (given.hidden === true || given.hidden === 'true') return null;
     const name = String(given.name);
     // Elsewhere, with to:: the filter's own entry gives the rest
     const own = blank(given.to) ? null : P.filters().find(f => String(f.name) === name);
@@ -101,7 +123,8 @@ Promising.builtins ||= {};
       if (blank(given.to)) for (const f of P.filters()) if (String(f.within ?? '') === name) H.set(P.model, 'asked.filter.' + f.name, '');
       P.set(path, event.target.value);
     };
-    const options = choices(vars, model);
+    const all = choices(vars, model);
+    const options = filled(all, model);
     let field;
     const multiple = vars.multiple === true || vars.multiple === 'true';
     if (options && vars.as === 'buttons') {
@@ -112,11 +135,14 @@ Promising.builtins ||= {};
         options.map(([v, label]) => H.el('button', { type: 'button', 'aria-pressed': String(on.includes(v)),
           onclick: () => change({ target: { value: multiple ? flip(v) : v } }) }, label)));
     } else if (options) {
+      // A choice left out (its filter has no value): the first is shown chosen
+      const gone = value && !options.some(([v]) => v === value) && all.some(([v]) => v === value);
+      const none = vars.none !== false && vars.none !== 'false';
       field = H.el('select', { id, onchange: change },
-        H.el('option', { value: '' }, String(vars.none ?? '–')),
+        none && H.el('option', { value: '' }, String(vars.none ?? '–')),
         // A value not among the choices (yet) is still shown
-        value && !options.some(([v]) => v === value) && H.el('option', { value, selected: true }, value),
-        options.map(([v, label]) => H.el('option', { value: v, selected: v === value }, label)));
+        value && !gone && !options.some(([v]) => v === value) && H.el('option', { value, selected: true }, value),
+        options.map(([v, label], i) => H.el('option', { value: v, selected: v === value || (gone && !none && i === 0) }, label)));
     } else field = H.el('input', { id, type: 'search', value, placeholder: blank(vars.placeholder) ? null : String(vars.placeholder), onchange: change });
     const buttons = options && vars.as === 'buttons';
     return H.el('div', { class: 'promising-filter' + (value !== start ? ' promising-filter-changed' : '') },

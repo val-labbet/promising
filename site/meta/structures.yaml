@@ -29,8 +29,12 @@
             - asked:
               - valdistrikt
               - karta
-              - karta.län: filter.län
-              - karta.kommuner: filter.kommun
+              - karta.län:
+                - from: filter.län
+                - when: asked.filter.fokus in (län, kommuner)
+              - karta.kommuner:
+                - from: filter.kommun
+                - when: asked.filter.fokus == kommuner
               - visa: filter.visa
               - sök: filter.sök
             - structure:
@@ -163,8 +167,12 @@
       - asked:
         - valdistrikt
         - karta
-        - karta.län: filter.län
-        - karta.kommuner: filter.kommun
+        - karta.län:
+          - from: filter.län
+          - when: asked.filter.fokus in (län, kommuner)
+        - karta.kommuner:
+          - from: filter.kommun
+          - when: asked.filter.fokus == kommuner
         - visa: filter.visa
         - sök: filter.sök
       - structure:
@@ -192,8 +200,12 @@
       - icon: 🗺️
       - asked:
         - karta
-        - karta.län: filter.län
-        - karta.kommuner: filter.kommun
+        - karta.län:
+          - from: filter.län
+          - when: asked.filter.fokus in (län, kommuner)
+        - karta.kommuner:
+          - from: filter.kommun
+          - when: asked.filter.fokus == kommuner
         - sök: filter.sök
     - structure:
       - href: filter

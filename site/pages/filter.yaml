@@ -1,42 +1,45 @@
 - p:
   - text: Det du väljer här följer med till alla sidor. Sidorna börjar med det när du kommer till dem. På en sida kan du ändra tillfälligt, och när du lämnar sidan gäller det du valt här igen.
 - p:
-  - text: Län och kommun börjar med var du står i röstlängden när du är inloggad. Bredvid väljer du hur mycket du ser av resten.
-- div:
-  - class: filter-rad
-  - filter:
-    - name: län
-    - title: Län
-    - in: län
-    - from: user.röstlängdsnr.län
-    - none: Hela landet
-    - reset: Återställ
-  - filter:
-    - name: län-runt
-    - title: Runt länet
-    - options:
-      - solo: Bara det (bubbla)
-      - spotlight: Vägen dit (spotlight)
-      - beacon: Allt, mitt utmärkt (fyr)
-    - value: beacon
-- div:
-  - class: filter-rad
-  - filter:
-    - name: kommun
-    - title: Kommun
-    - in: kommuner
-    - within: län
-    - from: user.röstlängdsnr.kommun
-    - none: Alla kommuner
-    - reset: Återställ
-  - filter:
-    - name: kommun-runt
-    - title: Runt kommunen
-    - options:
-      - solo: Bara det (bubbla)
-      - spotlight: Vägen dit (spotlight)
-      - beacon: Allt, mitt utmärkt (fyr)
-    - value: beacon
+  - text: Med ett geografiskt fokus kommer du direkt till ditt län eller din kommun på sidor med kartor och tabeller. De är var du står i röstlängden, när du är inloggad.
+- filter:
+  - name: län
+  - in: län
+  - from: user.röstlängdsnr.län
+  - hidden: true
+- filter:
+  - name: kommun
+  - in: kommuner
+  - within: län
+  - from: user.röstlängdsnr.kommun
+  - hidden: true
+- filter:
+  - name: fokus
+  - title: Geografiskt fokus
+  - options:
+    - av: Av
+    - län: 'Mitt län: {län}'
+    - kommuner: 'Min kommun: {kommun}'
+  - value: kommuner
+  - none: false
+- filter:
+  - name: utanför
+  - title: Utanför geografiskt fokus
+  - options:
+    - solo: Dolt
+    - spotlight: Undanstoppat
+    - beacon: Nedtonat
+  - value: beacon
+  - none: false
+- ul:
+  - li:
+    - text: 'Dolt: länet eller kommunen är det enda som finns.'
+  - li:
+    - text: 'Undanstoppat: du kommer direkt dit, och når resten genom raderna ovanför.'
+  - li:
+    - text: 'Nedtonat: du kommer direkt dit, och allt annat syns nedtonat och går att välja direkt.'
+- h2:
+  - text: Visa
 - filter:
   - name: sök
   - title: Sök

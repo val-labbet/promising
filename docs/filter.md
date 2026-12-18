@@ -19,6 +19,7 @@ A page's own parameters can start from the filter. Where the structure declares 
 - **Arriving:** `asked.karta.län` is set from `asked.filter.län`, and `asked.karta.kommuner` from `asked.filter.kommun`, when they have a value.
 - **For a while:** changed on the page (another kommun on the map), it lasts while one is on the page and the pages below it that share the parameter.
 - **Leaving:** the parameter is gone as before, and the next time one arrives it starts from the filter again.
+- **Only when:** `- when:` beside `from:` starts the parameter from the filter only when that holds: `- karta.kommuner: [ - from: filter.kommun, - when: asked.filter.fokus == kommuner ]`.
 - **Not over what was given:** a link or the back button that gives `karta.…` in the address goes there, not to the filter.
 - **Looked up:** a filter's value can be made into what the page needs, from a source. A table that opens rows by name (`Blekinge län`), when the filter has the code (`10`):
 
@@ -78,32 +79,43 @@ Each `- filter:` entry on a page is one value of the filter, with a field to cha
 | `options` | the choices as they are, `Ja, Nej`, or with a label each: `- options: [ - tabell: Tabell, - karta: Karta ]`; a text field without `in` or `options` |
 | `from` | where it starts for the person logged in: `user.röstlängdsnr.kommun`. Logging in, or out, starts it anew |
 | `within` | only the choices in what another filter is: kommuner whose `Länskod` (the `key` of the source `län`) is `filter.län`. It names a filter that is also a source. When that filter changes, this one is let go |
-| `none` | the text of choosing none (`–`) |
 | `reset` | the button back to `value`, shown when it is something else (`↺`) |
 | `as` | `buttons`: a button per choice instead of a list |
 | `multiple` | with `buttons`: each choice on or off, any of them; the value is those on, in the order of the choices, with commas: `tabell,sök` (`asked.visa in (karta)` asks for one) |
 | `placeholder` | a text field's text while it is empty |
+| `hidden` | `true`: no field, only the value (e.g. from the person logged in) |
+| `none` | the text of choosing none, or `false` for no such choice |
 
-Entries may stand inside other elements, e.g. a `div` that puts a filter and how much to see around it side by side:
+A filter with `hidden: true` has no field, only its value. A choice's label can name another filter's value by its name in braces, and is left out while that filter has none. The filter page keeps one's län and kommun from the person logged in, hidden, and offers them as a geographic focus, with how the rest is seen:
 
 ```yaml
-- div:
-  - class: filter-rad
-  - filter:
-    - name: kommun
-    - in: kommuner
-    - from: user.röstlängdsnr.kommun
-  - filter:
-    - name: kommun-runt
-    - title: Runt kommunen
-    - options:
-      - solo: Bara det (bubbla)
-      - spotlight: Vägen dit (spotlight)
-      - beacon: Allt, mitt utmärkt (fyr)
-    - value: beacon
+- filter:
+  - name: kommun
+  - in: kommuner
+  - within: län
+  - from: user.röstlängdsnr.kommun
+  - hidden: true
+- filter:
+  - name: fokus
+  - title: Geografiskt fokus
+  - options:
+    - av: Av
+    - län: 'Mitt län: {län}'
+    - kommuner: 'Min kommun: {kommun}'
+  - value: kommuner
+  - none: false
+- filter:
+  - name: utanför
+  - title: Utanför geografiskt fokus
+  - options:
+    - solo: Dolt
+    - spotlight: Undanstoppat
+    - beacon: Nedtonat
+  - value: beacon
+  - none: false
 ```
 
-The map reads them as `home` and `around` ([map.md](map.md)).
+`none: false` leaves out the choice of none. Not logged in, there is no län or kommun, so only Av is offered (and shown chosen). The focus's values are the map's layers: the map reads `home` down to that layer (`home-until: asked.filter.fokus`) and `around: asked.filter.utanför` ([map.md](map.md)), and the structure starts `karta.län` when the focus is `län` or `kommuner`, `karta.kommuner` when it is `kommuner`. Dolt: the län or kommun is all there is. Undanstoppat: one comes straight to it, and reaches the rest by the rows above it. Nedtonat: one comes straight to it, and all else is shaded and can be chosen at once.
 
 The page with the entries is `config.filter_page` in `model.yaml` (`filter`), loaded when the site starts whatever the structure; the entries are read from every page loaded, so the filter has its values before one has been to the page that has them. The address holds only what differs from `value`; one emptied is `filter.visa=none`.
 

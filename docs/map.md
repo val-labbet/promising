@@ -21,9 +21,8 @@
   - home:
     - län: asked.filter.län
     - kommuner: asked.filter.kommun
-  - around:
-    - län: asked.filter.län-runt
-    - kommuner: asked.filter.kommun-runt
+  - home-until: asked.filter.fokus
+  - around: asked.filter.utanför
   - fullscreen: true
   - height: fill
 ```
@@ -44,7 +43,8 @@ It is the same on any page: the parameters say what it shows, and nothing else i
 | `item-page`, `item-param` | a point's page, linked from its row in the legend, with its key (`?valdistrikt=10/82/0512`) |
 | `item-info`, `item-link` | what the row of a point chosen tells: its fields, each with a label (`- ADRESS2: Adress`), and the text of the link to its page |
 | `home` | one's own area of each layer, where it is in the model: `- län: asked.filter.län`. Its rows have a ★ |
-| `around` | how much one sees around one's own area, for each layer, where it is in the model; see below |
+| `home-if`, `home-until` | whether there is one's own area, as an `if:` says it; and down to which layer, where that is in the model (`home-until: asked.filter.fokus`: `län`, `kommuner`; another value, `av`, none) |
+| `around` | how much one sees around one's own area, where it is in the model: one path for the innermost of them (`asked.filter.utanför`), or one for each layer; see below |
 | `legend-if`, `map-if`, `search-if` | whether the legend, the map and the field are shown, as an `if:` says it: `asked.visa in (karta)`. Shown without them |
 | `fullscreen` | a button for the browser's full screen: the map from edge to edge, the rest on top of it |
 | `height` | `60vh` without it; `fill`: down to the bottom of the window |
@@ -75,9 +75,9 @@ It is the same on any page: the parameters say what it shows, and nothing else i
 
 | | |
 |---|---|
-| `solo` | only one's own area, as if the rest of the world were not there: the legend starts with it, the map shows nothing beside it, and only its points |
-| `spotlight` | one's own area and the way to it: a row for each area above it (Hela landet, the län), nothing beside them. Marking one above opens it as usual |
-| `beacon` | everything, as without it; one's own area has a ★ and the map starts there |
+| `solo` (Dolt) | only one's own area, as if the rest of the world were not there: the legend starts with it, the map shows nothing beside it, and only its points |
+| `spotlight` (Undanstoppat) | one's own area and the way to it: a row for each area above it (Hela landet, the län), nothing beside them. Marking one above opens it as usual |
+| `beacon` (Nedtonat) | everything, as without it; one's own area has a ★ and the map starts there |
 
 With several, the deepest solo is the world, and a spotlight deeper in it is seen within it.
 
@@ -87,7 +87,7 @@ The table beside the map has a row for each area the map shows, the same way:
 
 - **The top:** `all`, with how many points there are (with solo, one's own area).
 - **The way in:** each level's areas, sorted by name, the one gone into open with the next level inside it; the others shaded.
-- **The marked box:** the marked row, white and bold, and its parts below it, a little darker, in a box with a white edge, round corners and a shadow. Marked anew, the box goes to the top of the legend.
+- **The marked box:** the marked row, white and bold, and its parts below it, a little darker, in a box with a white edge, round corners and a shadow. Marked in the legend, the row clicked starts where it was and glides to the top while its parts unfold (`--promising-unfold-time`; none with reduced motion); marked on the map, the box is at the top at once (also when it was marked already). Clicking the marked row again shows it on the map again and brings it to the top.
 - **A picture:** each row starts with a small square that looks like its area on the map: shaded, white, or with the part's colour along its edge.
 - **The last layer:** a row has its points, each a dot as on the map and its name. Clicking it goes to the point, as clicking it on the map does, and a row below tells about it (`item-info`) with a link to its page (`item-page`). A point in none of the parts (a vallokal of a valdistrikt there is no more) has a row of its own.
 - **The same look:** a row and its area have the same classes, `promising-marked`, `promising-part`, `promising-shaded`, `promising-hover` and `promising-dim`, and the same colours. How everything looks is in css variables in one `:root` block of `promising.css`, in groups: the mark (`--promising-mark-…`, `--promising-halo-…`), the veil outside (`--promising-veil-…`), the parts and their colours (`--promising-edge-…`, `--promising-band-…`, hue, saturation and lightness), the points (`--promising-point-…`: colours, how much they show, how big as one zooms, `cell` for those that become one), and the legend (`--promising-legend-…`, `--promising-swatch-…`, `--promising-dot-…`, `--promising-home`). A site overrides them in its own css. The map reads those for the points and the parts' colours when it draws them, so a change shows at the next draw (a zoom, a click).

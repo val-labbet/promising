@@ -24,9 +24,13 @@ meta/data.yaml (docs/data.md, docs/map.md).
     - item-link: Mer om vallokalen                            the link's text
     - home: [ - län: asked.filter.län, - kommuner: asked.filter.kommun ]
                                   one's own area of a layer: where it is in the model
-    - around: [ - län: asked.filter.län-runt ]
-                                  how much is seen around it: solo (only it), spotlight
-                                  (it and the way to it), beacon (everything; it marked)
+    - home-if: asked.filter.fokus == på     whether there is one's own area (yes without it)
+    - home-until: asked.filter.fokus        one's own areas only down to this layer (its id),
+                                  none when it is no layer's (av)
+    - around: asked.filter.utanför
+                                  how much is seen around the innermost of them: solo (only
+                                  it), spotlight (it and the way to it), beacon (everything,
+                                  it marked); or for each layer: [ - län: asked.filter.län-runt ]
     - legend-if: asked.visa in (tabell)     whether the legend, the map and the field are
     - map-if: asked.visa in (karta)         shown (yes without them), as an if: says it
     - search-if: asked.visa in (sök)
@@ -243,11 +247,24 @@ Promising.builtins ||= {};
     return id !== null ? id === String(f.id) : inside(f, place.lat, place.lon);
   };
 
+  // The page drawn again once, however many files have come at the same time (two asking for
+  // one file, the walk in and the parts, would draw it twice, the second time taking away
+  // what the first started, e.g. the parts unfolding)
+  let drawing = false;
+  const redraw = () => {
+    if (drawing) return;
+    drawing = true;
+    Promise.resolve().then(() => {
+      drawing = false;
+      P.draw();
+    });
+  };
+
   // A json file in data/: there, or on its way and the page drawn again when it has come
   const loaded = file => {
     const data = P.json.loaded[file];
     if (data) return data;
-    P.json(file).then(() => P.draw());
+    P.json(file).then(redraw);
     return null;
   };
 
@@ -351,7 +368,7 @@ Promising.builtins ||= {};
       if (!data) {
         if (!m.asked.has(file) && fetch?.()) {
           m.asked.add(file);
-          P.json(file).then(() => P.draw());
+          P.json(file).then(redraw);
         }
         return undefined;
       }
@@ -556,8 +573,20 @@ Promising.builtins ||= {};
     m.min = Math.max(1, parseInt(vars['search-min'], 10) || 1);
     m.cluster = !no(vars.cluster);
     m.hint = String(vars['search-hint'] ?? '{n} more…');
-    m.home = read(vars.home, model);
-    m.around = read(vars.around, model);
+    m.home = when(vars['home-if'], model) ? read(vars.home, model) : {};
+    if (vars['home-until'] !== undefined) {
+      const until = m.layers.findIndex(l => l.id === String(H.get(model, String(vars['home-until'])) ?? ''));
+      m.home = Object.fromEntries(Object.entries(m.home).filter(([id]) => {
+        const i = m.layers.findIndex(l => l.id === id);
+        return until >= 0 && i >= 0 && i <= until;
+      }));
+    }
+    // One way of seeing around for the innermost of one's own areas, or one for each layer
+    if (typeof vars.around === 'string') {
+      const value = H.get(model, vars.around);
+      const inner = m.layers.filter(l => set(m.home[l.id])).at(-1);
+      m.around = inner && set(value) ? { [inner.id]: String(value) } : {};
+    } else m.around = read(vars.around, model);
     const chosen = H.get(model, m.at);
     m.chosen = chosen && typeof chosen === 'object' ? chosen : {};
     m.fill = vars.height === 'fill';
@@ -857,7 +886,7 @@ Promising.builtins ||= {};
     const topRow = topStep
       ? areaRow(m, topStep.layer, topStep.feature, topMarked ? 'marked' : 'path', 0)
       : row(m, { key: 'top', name: m.all, state: topMarked ? 'marked' : 'path', depth: 0,
-        count: counting ? shownPlaces(m).flatMap(([, l]) => l).filter(p => seen(m, p) && pointHit(m, p)).length : null,
+        count: counting ? shownPlaces(m).flatMap(([, l]) => l).filter(p => pointHit(m, p)).length : null,
         go: () => go(m, {}) });
     if (topMarked) group(topRow, m.marked.at(-1) ?? null, 0);
     else add(topRow);
@@ -912,7 +941,10 @@ Promising.builtins ||= {};
       // A point in the row goes to the point, not into the row
       onclick: event => {
         if (event.target.closest('.promising-legend-point, a')) return;
-        if (!marked || several(event)) r.go(event);
+        if (!marked || several(event)) {
+          hold(m, tr, r.key);
+          r.go(event);
+        } else again(m);
       },
       onmouseenter: () => hover(m, r.key, true),
       onmouseleave: () => hover(m, r.key, false),
@@ -925,6 +957,31 @@ Promising.builtins ||= {};
     return tr;
   }
 
+  // Clicked in the legend: what was clicked starts where it was, and glides to the top
+  const hold = (m, el, key) => { m.anchor = { key, top: el.getBoundingClientRect().top }; };
+
+  // The marked row clicked again: the map shows it again, and the legend has it at the top
+  function again (m)
+  {
+    if (m.leaflet && m.showMap && m.target) m.leaflet.flyToBounds(bounds(m.target), { ...padding(m), duration: 0.6 });
+    const row = m.table.querySelector('[aria-current]');
+    if (row) toTop(m, row, true);
+  }
+
+  // Without motion when the viewer asks for less of it
+  const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  // The marked box (or row) at the top of the legend, below the field; gliding there
+  function toTop (m, row, smooth)
+  {
+    if (!m.showMap || m.side.hidden) return;
+    const box = (row.closest('.promising-legend-group') ?? row).getBoundingClientRect();
+    const top = m.side.getBoundingClientRect().top + (m.field.parentNode === m.side ? m.field.offsetHeight : 0);
+    const to = m.side.scrollTop + box.top - top - 6;
+    if (smooth && !still() && m.side.scrollTo) m.side.scrollTo({ top: to, behavior: 'smooth' });
+    else m.side.scrollTop = to;
+  }
+
   // A point in the legend: the dot it is on the map, and its name; clicking it goes to it
   function point (m, place)
   {
@@ -933,7 +990,10 @@ Promising.builtins ||= {};
       type: 'button',
       class: ['promising-legend-point', chosen && 'promising-chosen', !pointHit(m, place) && 'promising-dim'],
       'aria-expanded': String(chosen),
-      onclick: () => pick(m, place),
+      onclick: () => {
+        hold(m, el, keyOfPoint(place));
+        pick(m, place);
+      },
       onmouseenter: () => spot(m, place, true), onmouseleave: () => spot(m, place, false),
       onfocus: () => spot(m, place, true), onblur: () => spot(m, place, false),
     },
@@ -989,6 +1049,7 @@ Promising.builtins ||= {};
       const up = m.ups.get(focused.closest('tr')?.querySelector('.promising-legend-name'));
       if (up) {
         event.preventDefault();
+        m.anchor = { key: null };
         up();
       }
     }
@@ -1163,7 +1224,11 @@ Promising.builtins ||= {};
         const key = keep(m, keyOfArea(layer, f), layer, f, path);
         path.bindTooltip(H.el('span', nameOf(layer, f)), { sticky: true });
         // A point under it is clicked instead (the map's click goes to it)
-        path.on('click', event => { if (!near(m, event.containerPoint)) choose(m, layer, f, event.originalEvent); });
+        path.on('click', event => {
+          if (near(m, event.containerPoint)) return;
+          m.scroll = true;
+          choose(m, layer, f, event.originalEvent);
+        });
         path.on('pointerover', () => hover(m, key, true));
         path.on('pointerout', () => hover(m, key, false));
       },
@@ -1265,22 +1330,48 @@ Promising.builtins ||= {};
     m.el.style.setProperty('--promising-map-height', height + 'px');
   }
 
-  // Marked anew: its box at the top of the legend (below the field), and the marked row with
-  // the focus when one marked it oneself
+  // Marked anew: its box goes to the top of the legend, below the field, and its parts unfold.
+  // From the legend, what was clicked starts where it was and glides up; from the map (always,
+  // also when it was marked already) it is there at once. The marked row has the focus when
+  // one marked it oneself.
   function reveal (m)
   {
     const wanted = m.focus;
+    const anchor = m.anchor;
+    const scroll = m.scroll;
     m.focus = false;
+    m.anchor = null;
+    m.scroll = false;
     const row = m.table.querySelector('[aria-current]');
     if (!row) return;
     if (wanted) row.querySelector('.promising-legend-name')?.focus({ preventScroll: true });
     const marked = [...m.table.querySelectorAll('[aria-current]')].map(r => [...m.rows].find(([, x]) => x === r)?.[0]).join();
-    if (marked === m.revealed) return;
+    const changed = marked !== m.revealed;
     m.revealed = marked;
-    if (!m.showMap || m.side.hidden) return;
-    const box = (row.closest('.promising-legend-group') ?? row).getBoundingClientRect();
-    const top = m.side.getBoundingClientRect().top + (m.field.parentNode === m.side ? m.field.offsetHeight : 0);
-    m.side.scrollTop += box.top - top - 6;
+    // To the top: from the legend, what was clicked starts where it was and glides up at once,
+    // also while its parts are on their way (a kommun's valdistrikt file); from the map, there
+    // at once. An empty space below the rows lets the last of them reach the top too.
+    const shown = m.showMap && !m.side.hidden;
+    if (shown && anchor?.key) {
+      const el = m.rows.get(anchor.key);
+      if (el) m.side.scrollTop += el.getBoundingClientRect().top - anchor.top;
+    }
+    if (shown && changed && anchor?.key) toTop(m, row, true);
+    else if (shown && !anchor && (changed || scroll)) toTop(m, row, false);
+    // Its parts unfold when they are there: now, or when they have come. Drawn again while they
+    // unfold, they go on from where they were (a negative delay), not from the start.
+    if (changed && (anchor?.key || scroll)) m.opening = marked;
+    if (!m.where?.loading && m.opening === marked) {
+      m.opening = null;
+      m.unfolding = { key: marked, start: performance.now() };
+      if (shown && !changed) toTop(m, row, true);
+    }
+    const group = row.closest('.promising-legend-group');
+    const since = m.unfolding?.key === marked ? performance.now() - m.unfolding.start : Infinity;
+    if (group && since < 1500 && !still()) {
+      group.style.setProperty('--promising-unfold-since', Math.round(since) + 'ms');
+      group.classList.add('promising-legend-opening');
+    }
   }
 
   // Leaflet gets what update worked out: only the parts that have changed are made anew
@@ -1502,7 +1593,11 @@ Promising.builtins ||= {};
   }
 
   // Clicked: a point goes to it, points as one zoom in, or go to them when they are at one place
-  const act = (m, t) => t.box ? m.leaflet.flyToBounds(bounds(t.box), { padding: [40, 40], maxZoom: 16, duration: 0.5 }) : pick(m, t.places[0]);
+  const act = (m, t) => {
+    if (t.box) return m.leaflet.flyToBounds(bounds(t.box), { padding: [40, 40], maxZoom: 16, duration: 0.5 });
+    m.scroll = true;
+    pick(m, t.places[0]);
+  };
 
   // Pointed at: its names, and its row in the legend lit up
   function pointAt (m, t)

@@ -1109,6 +1109,17 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   display: none;
 }
 
+/* Room below the rows, so the last of them can be scrolled to the top too */
+.promising-map-aside::after {
+  content: '';
+  flex: none;
+  height: calc(100% - 3rem);
+}
+
+.promising-map-nomap .promising-map-aside::after {
+  display: none;
+}
+
 /* Its edge, to drag it wider or narrower */
 .promising-map-edge {
   position: absolute;
@@ -1300,6 +1311,8 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   --promising-spot-width: 3px;
 
   --promising-hover-time: 0.12s;
+  /* How long the parts take to unfold when one marks an area */
+  --promising-unfold-time: 0.25s;
 
   /* The legend */
   --promising-veil-light: #e3e6ea;
@@ -1467,6 +1480,27 @@ path.promising-spot {
   border-radius: var(--promising-legend-box-radius);
   background: var(--promising-legend-marked);
   box-shadow: var(--promising-legend-box-shadow);
+}
+
+/* Marked anew: its parts unfold, a little at a time (only opacity and transform: no lag) */
+.promising-legend-opening > tr:not(:first-child) {
+  --promising-unfold-after: 0s;
+  animation: promising-unfold var(--promising-unfold-time) ease-out both;
+  animation-delay: calc(var(--promising-unfold-after) - var(--promising-unfold-since, 0ms));
+  transform-origin: top;
+}
+
+.promising-legend-opening > tr:nth-child(n + 3) { --promising-unfold-after: calc(var(--promising-unfold-time) * 0.15); }
+.promising-legend-opening > tr:nth-child(n + 6) { --promising-unfold-after: calc(var(--promising-unfold-time) * 0.3); }
+.promising-legend-opening > tr:nth-child(n + 10) { --promising-unfold-after: calc(var(--promising-unfold-time) * 0.45); }
+
+@keyframes promising-unfold {
+  from { opacity: 0; transform: translateY(-0.6rem) scaleY(0.9); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promising-legend-opening > tr { animation: none; }
 }
 
 .promising-map-legend tr.promising-marked {

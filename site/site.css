@@ -985,10 +985,3 @@ button:hover {
     min-height: 0;
   }
 }
-
-/* Two filters side by side: what, and how much around it */
-.filter-rad {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.5rem;
-}

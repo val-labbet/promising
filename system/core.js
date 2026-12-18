@@ -305,7 +305,8 @@ window.Promising ||= {};
   // the page or a page above it in the structure, e.g. - asked: [ - valdistrikt, - öppen ].
   // Each belongs to the page that declares it: { valdistrikt: 'vallokaler', öppen: 'vallokaler' }
   // An entry can say where the parameter starts, from the filter: - karta.län: filter.län,
-  // or looked up in a source: - öppen.LÄN: [ - from: filter.län, - in: vallokaler, - as: LÄN ]
+  // or looked up in a source: - öppen.LÄN: [ - from: filter.län, - in: vallokaler, - as: LÄN ],
+  // and only when something holds: - karta.län: [ - from: filter.län, - when: asked.filter.fokus == på ]
   const top = key => String(key).split('.')[0];
   const declared = s => [].concat(s.asked ?? []).flatMap(entry => entry !== null && typeof entry === 'object'
     ? Object.entries(entry) : [[String(entry), null]]);
@@ -352,6 +353,7 @@ window.Promising ||= {};
     const named = new Set(Object.keys(given).map(top));
     for (const [path, spec] of Object.entries(P.asked_from(to))) {
       if (kept.has(top(path)) || named.has(top(path))) continue;
+      if (spec.when !== undefined && spec.when !== null && !P.render.test(String(spec.when), { ...P.model, asked })) continue;
       const value = H.get(asked, spec.from);
       if (value === undefined || value === null || value === '') continue;
       if (!spec.in) {
