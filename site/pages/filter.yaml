@@ -46,6 +46,15 @@
   - placeholder: Ett namn, eller en del av det
   - reset: Töm
 - filter:
+  - name: sökning
+  - title: Det som inte matchar sökningen
+  - options:
+    - solo: Dolt
+    - spotlight: Undanstoppat
+    - beacon: Nedtonat
+  - value: beacon
+  - none: false
+- filter:
   - name: visa
   - title: Visa
   - options:

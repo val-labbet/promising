@@ -18,6 +18,11 @@ meta/data.yaml (docs/data.md, docs/map.md).
     - placeholder: Sök område     the field's text while it is empty
     - search-min: 3               the letters before it searches (1); Enter searches anyway
     - search-hint: '{n} more…'    what it says until then
+    - search-outside: asked.filter.sökning
+                                  what does not hold what was typed, in the legend: solo (left
+                                  out), spotlight (behind a row of how many, to open), beacon
+                                  (grey, where it is; without it)
+    - search-more: '{n} more'     the text of that row
     - item-page: vallokal         a point's page, linked from its row in the legend …
     - item-param: valdistrikt     … with its key (its source's key: joined by /)
     - item-info: [ - ADRESS2: Adress, - ÖPPETTID: Öppet ]     what a point's row tells
@@ -495,7 +500,8 @@ Promising.builtins ||= {};
   function create (id)
   {
     const m = { id, hidden: {}, term: '', find: '', leaflet: null, drawn: {}, paths: new Map(), rows: new Map(), ups: new Map(),
-      within: new Map(), hits: new Map(), asked: new Set(), clips: [], marked: [], held: [], parts: [], home: {}, around: {} };
+      within: new Map(), hits: new Map(), asked: new Set(), clips: [], marked: [], held: [], parts: [], home: {}, around: {},
+      opened: new Set(), root: null };
     m.frame = H.el('div', { class: 'promising-map-frame' });
     m.search = H.el('input', {
       type: 'search', class: 'promising-map-search',
@@ -579,6 +585,8 @@ Promising.builtins ||= {};
     m.min = Math.max(1, parseInt(vars['search-min'], 10) || 1);
     m.cluster = !no(vars.cluster);
     m.hint = String(vars['search-hint'] ?? '{n} more…');
+    m.outside = ['solo', 'spotlight', 'beacon'].includes(String(H.get(model, String(vars['search-outside'] ?? '')) ?? '')) ? String(H.get(model, String(vars['search-outside']))) : 'beacon';
+    m.more = String(vars['search-more'] ?? '{n} more');
     m.home = when(vars['home-if'], model) ? read(vars.home, model) : {};
     if (vars['home-until'] !== undefined) {
       const until = m.layers.findIndex(l => l.id === String(H.get(model, String(vars['home-until'])) ?? ''));
@@ -658,17 +666,21 @@ Promising.builtins ||= {};
     m.typing = true;
     if (!now) m.forced = false;
     clearTimeout(m.filtering);
-    m.search.classList.add('promising-map-searching');
+    // On the field around it, not the field itself: Safari draws a search field of its own
+    // only as long as nothing else is drawn on it
+    m.field.classList.add('promising-map-searching');
     const filter = () => {
-      m.search.classList.remove('promising-map-searching');
+      m.field.classList.remove('promising-map-searching');
       refresh(m);
     };
     if (now) filter();
     else m.filtering = setTimeout(filter, FILTERING);
     clearTimeout(m.later);
+    // Into the model and the address without drawing the page again (the field keeps its focus)
     m.later = setTimeout(() => {
       m.typing = false;
-      P.set(m.searchAt, m.term);
+      P.set(m.searchAt, m.term, { render: false });
+      P.router?.sync();
     }, TYPING);
   }
 
@@ -828,6 +840,16 @@ Promising.builtins ||= {};
     m.ups = new Map();
     if (!m.showLegend || !m.where) return H.mount(m.table);
     const trail = m.where.trail;
+    // Where the search began: what was marked then. It holds while one goes in under it, so
+    // what was found beside what one goes into stays; gone elsewhere, it begins there.
+    const through = r => r.depth < 0 || trail.some(t => t.layer.id === r.layer && t.picked.some(f => r.ids.includes(String(f.id))));
+    if (!m.find) m.root = null;
+    else if (!m.root || !through(m.root)) {
+      const held = m.held.filter(k => !k.whole);
+      m.root = held.length ? { layer: held[0].layer.id, ids: held.map(k => String(k.feature.id)), depth: m.layers.indexOf(held[0].layer) } : { layer: null, ids: [], depth: -1 };
+    }
+    const searched = layer => !!m.find && m.layers.indexOf(layer) > m.root.depth;
+    if (!m.find) m.opened.clear();
     const blocks = [];
     let plain = [];
     let count = 0;
@@ -857,6 +879,26 @@ Promising.builtins ||= {};
       }
     };
 
+    // Searching, at one level: the rows that hold what was typed, and those that do not as
+    // search-outside says: left out, behind a row of how many (opened by clicking it), or grey
+    const sift = (key, list, into, depth, draw) => {
+      const missed = [];
+      for (const item of list) {
+        if (full()) return;
+        if (item.hit) draw(item, into);
+        else if (m.outside === 'beacon') draw(item, into, true);
+        else if (m.outside === 'spotlight') missed.push(item);
+      }
+      if (!missed.length) return;
+      if (m.opened.has(key)) for (const item of missed) draw(item, into, true);
+      else {
+        (into ?? plain).push(H.el('tr', { class: 'promising-legend-hidden', style: { '--depth': depth },
+          onclick: () => { m.opened.add(key); refresh(m); } },
+        H.el('td', { colspan: '2' }, H.el('button', { type: 'button' }, m.more.replace('{n}', String(missed.length))))));
+        count++;
+      }
+    };
+
     // A marked row and its parts, in a box of their own
     // (A row whose one area of the next layer was gone into by itself, Sorsele's one valdistrikt:
     // that area is its part, and the points of the row's area in none of it are shown too.)
@@ -868,21 +910,21 @@ Promising.builtins ||= {};
       const inside = [row];
       if (k && !alone && !parts.length) inside.push(...pointInfo(m, k.layer, k.feature));
       const back = () => row.querySelector('.promising-legend-name')?.focus();
-      for (const p of parts) {
-        if (full()) break;
-        if (!hits(m, p.layer, p.feature)) continue;
-        inside.push(areaRow(m, p.layer, p.feature, 'part', depth + 1, { colour: p.colour, up: back }));
-        count++;
-        inside.push(...pointInfo(m, p.layer, p.feature));
-        if (m.find) found(p.layer, p.feature, depth + 2, inside);
-      }
+      const searching = parts.length && searched(parts[0].layer);
+      sift('parts ' + (k ? keyOfArea(k.layer, k.feature) : 'top'),
+        parts.map(p => ({ p, hit: !searching || hits(m, p.layer, p.feature) })), inside, depth + 1, ({ p }, into, miss) => {
+          into.push(areaRow(m, p.layer, p.feature, 'part', depth + 1, { colour: p.colour, up: back, miss }));
+          count++;
+          into.push(...pointInfo(m, p.layer, p.feature));
+          if (m.find && !miss) found(p.layer, p.feature, depth + 2, into);
+        });
       // The points in the marked area in none of its parts (a vallokal of a valdistrikt no more)
       if (parts.length) {
         const ids = new Set(parts.map(p => String(p.feature.id)));
-        for (const place of alone ? placesIn(m, area.layer, area.feature) : k && !k.whole ? placesIn(m, k.layer, k.feature) : markedPlaces(m)) {
-          const id = areaOf(place.source, place.item, parts[0].layer);
-          if (id !== null && !ids.has(id) && pointHit(m, place)) inside.push(pointRow(m, place, depth + 1));
-        }
+        const strays = (alone ? placesIn(m, area.layer, area.feature) : k && !k.whole ? placesIn(m, k.layer, k.feature) : markedPlaces(m))
+          .filter(place => { const id = areaOf(place.source, place.item, parts[0].layer); return id !== null && !ids.has(id); });
+        sift('strays ' + (k ? keyOfArea(k.layer, k.feature) : 'top'), strays.map(place => ({ place, hit: pointHit(m, place) })), inside, depth + 1,
+          ({ place }, into) => into.push(pointRow(m, place, depth + 1)));
       }
       blocks.push(H.el('tbody', { class: 'promising-legend-group' }, inside));
     };
@@ -902,19 +944,22 @@ Promising.builtins ||= {};
 
     // Each level on the way in: the row gone into, and beside it the others, unless one's own
     // area is alone there (solo, spotlight)
+    // Searching below where it began, the others there are sifted as the parts are
     const level = (j, depth, up) => {
       const t = steps[j];
       if (!t) return;
       const last = j === steps.length - 1;
       const list = t.i <= m.alone ? t.picked : t.features;
-      for (const f of sorted(t.layer, list)) {
-        if (full()) return;
-        const picked = t.picked.includes(f);
-        const r = areaRow(m, t.layer, f, picked ? (last ? 'marked' : 'path') : 'shaded', depth, { up });
-        if (picked && last) group(r, m.marked.find(k => k.feature === f) ?? (m.marked.length === 1 ? m.marked[0] : null), depth, { layer: t.layer, feature: f });
-        else add(r);
-        if (picked && !last) level(j + 1, depth + 1, r.go);
-      }
+      const searching = searched(t.layer);
+      sift('level ' + t.layer.id + ' ' + t.picked.map(f => f.id).join(), sorted(t.layer, list).map(f => ({ f, hit: t.picked.includes(f) || !searching || hits(m, t.layer, f) })),
+        null, depth, ({ f }, into, miss) => {
+          const picked = t.picked.includes(f);
+          const r = areaRow(m, t.layer, f, picked ? (last ? 'marked' : 'path') : 'shaded', depth, { up, miss });
+          if (picked && last) group(r, m.marked.find(k => k.feature === f) ?? (m.marked.length === 1 ? m.marked[0] : null), depth, { layer: t.layer, feature: f });
+          else add(r);
+          if (picked && !last) level(j + 1, depth + 1, r.go);
+          else if (!picked && searching && !miss) found(t.layer, f, depth + 1, plain);
+        });
     };
     level(0, 1, topRow.go);
     if (plain.length) blocks.push(H.el('tbody', plain));
@@ -922,16 +967,32 @@ Promising.builtins ||= {};
     H.mount(m.table, blocks);
   }
 
-  function areaRow (m, layer, f, state, depth, { colour = null, up = null } = {})
+  function areaRow (m, layer, f, state, depth, { colour = null, up = null, miss = false } = {})
   {
     const end = layer === m.layers.at(-1);
     const list = shownPlaces(m).length ? placesIn(m, layer, f) : null;
     return row(m, {
-      key: keyOfArea(layer, f), name: nameOf(layer, f), state, depth, colour, up, home: own(m, layer, f),
+      key: keyOfArea(layer, f), name: nameOf(layer, f), state, depth, colour, up, home: own(m, layer, f), miss,
       count: list && !end ? list.filter(p => pointHit(m, p)).length : null,
       points: list && end ? list : null,
       go: event => choose(m, layer, f, event),
     });
+  }
+
+  // What was typed marked in a name: Karl<mark>skrona</mark>
+  function highlight (m, text)
+  {
+    if (!m.find) return text;
+    const out = [];
+    const low = lower(text);
+    let at = 0;
+    for (let i = low.indexOf(m.find); i >= 0; i = low.indexOf(m.find, at)) {
+      if (i > at) out.push(text.slice(at, i));
+      out.push(H.el('mark', text.slice(i, i + m.find.length)));
+      at = i + m.find.length;
+    }
+    if (at < text.length) out.push(text.slice(at));
+    return out;
   }
 
   // A row: a picture of its area, its name (a button: Enter marks it), and how many points
@@ -944,10 +1005,10 @@ Promising.builtins ||= {};
     const name = H.el('button', { type: 'button', class: 'promising-legend-name',
       onfocus: () => hover(m, r.key, true), onblur: () => hover(m, r.key, false) },
     H.el('span', { class: ['promising-swatch', 'promising-' + r.state], 'aria-hidden': 'true' }),
-    H.el('span', r.name));
+    H.el('span', highlight(m, r.name)));
     const tr = H.el('tr', {
       class: ['promising-area', 'promising-' + r.state, r.points && 'promising-legend-end', r.home && 'promising-home',
-        open && 'promising-legend-point-open'],
+        open && 'promising-legend-point-open', r.miss && 'promising-miss'],
       style: { '--depth': r.depth, '--band': r.colour },
       'aria-current': marked ? 'true' : null,
       // A point in the row goes to the point, not into the row
@@ -1014,7 +1075,7 @@ Promising.builtins ||= {};
       onfocus: () => spot(m, place, true), onblur: () => spot(m, place, false),
     },
     H.el('span', { class: 'promising-dot', 'aria-hidden': 'true' }),
-    H.el('span', place.name));
+    H.el('span', highlight(m, place.name)));
     m.rows.set(keyOfPoint(place), el);
     return el;
   }

@@ -39,6 +39,7 @@ It is the same on any page: the parameters say what it shows, and nothing else i
 | `legend` | `true`: the table of the areas, on the map at the left, scrolled on its own; see below |
 | `search` | where the text of a search field is kept (`asked.sök`); the field filters the legend and the map. None without it |
 | `placeholder` | the field's text while it is empty |
+| `search-outside`, `search-more` | what does not hold what was typed: `solo`, `spotlight`, `beacon` (where it is in the model), and the text of the row that opens the hidden ones; see Search |
 | `search-min`, `search-hint` | how many letters before it searches (1), and what it says until then: `Skriv {n} tecken till`. Enter searches anyway |
 | `item-page`, `item-param` | a point's page, linked from its row in the legend, with its key (`?valdistrikt=10/82/0512`) |
 | `item-info`, `item-link` | what the row of a point chosen tells: its fields, each with a label (`- ADRESS2: Adress`), and the text of the link to its page |
@@ -100,12 +101,14 @@ The table beside the map has a row for each area the map shows, the same way:
 
 ## Search
 
-The field (`search:`) looks only in what is marked. While typing, it waits a moment, and until `search-min` letters (Enter searches anyway); a line runs under it while it works.
+The field (`search:`) looks in what was marked when one began to type. While typing, it waits a moment, and until `search-min` letters (Enter searches anyway); a line runs under it while it works. What is typed goes into the model, and the address, without the page being drawn again, so the field keeps its focus.
 
-- **With the legend** it keeps the parts whose names, or the names of what is in them (an area of a file that has come, a point), hold what was typed, opened as far as it is found; a few files more are fetched to look in. The rest of the legend stays as it is.
+- **With the legend** the parts whose names, or the names of what is in them (an area of a file that has come, a point), hold what was typed are shown, opened as far as it is found, with what was typed marked (`--promising-search-mark`). A few files more are fetched to look in.
+- **What does not hold it** is as `search-outside` says (`asked.filter.sökning` on the filter page): `beacon` (Nedtonat) grey where it is (`--promising-search-miss`), `spotlight` (Undanstoppat) behind a row of how many (`search-more`: `{n} till som inte matchar`), opened by clicking it, `solo` (Dolt) left out.
+- **Going in:** the search holds below where it began. Having searched for A in a län and found A1, A2 and A3, marking A2 keeps A1 and A3 beside it (and the others as `search-outside` says). Gone elsewhere, outside where it began, it begins there.
 - **Without the legend** it lists what is found, areas and points, under the field; choosing one goes there. Arrow down goes into the list.
 - **The map** dims the parts that do not hold it, and shows only the points that do.
-- **The model** gets the text when one stops typing, so it is in the address and starts from the filter's (`- sök: filter.sök` in the structure, see [filter.md](filter.md)). Escape empties it.
+- **The model** starts it from the filter's (`- sök: filter.sök` in the structure, see [filter.md](filter.md)). Escape empties it.
 
 ## Points
 

@@ -15,6 +15,8 @@
   - placeholder: Sök område eller vallokal
   - search-min: 3
   - search-hint: Skriv {n} tecken till, eller tryck Enter
+  - search-outside: asked.filter.sökning
+  - search-more: '{n} till som inte matchar'
   - item-page: vallokal-uppgifter
   - item-param: valdistrikt
   - item-info:
