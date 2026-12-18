@@ -12,6 +12,8 @@ meta/data.yaml (docs/data.md, docs/map.md).
     - points: vallokaler          sources with point:, the layer at the bottom
     - cluster: false              points close to each other lie on each other (true: as one,
                                   with how many they are)
+    - point-rows: true            in the legend, the points of a marked area of the last layer
+                                  as rows of their own, a level below it (not in its row)
     - all: Hela landet            the name of the top, in the legend and the trail (All)
     - legend: true                the table of the areas, on the map at the left
     - search: asked.sök           a field whose text filters the legend and the map, kept there
@@ -227,6 +229,30 @@ Promising.builtins ||= {};
     boxes.set(f, b);
     return b;
   }
+  // What the map shows of an area: its box, but for one across the 180th meridian (the USA's
+  // Aleutians, Russia's far east, Fiji) only the parts on the side of its largest part, so
+  // the map goes to it and not to the whole world
+  const views = new WeakMap();
+  function view (f)
+  {
+    let v = views.get(f);
+    if (v) return v;
+    v = box(f);
+    if (v[3] - v[1] > 180) {
+      const parts = polygonsOf(f).map(polygon => {
+        const b = [90, 180, -90, -180];
+        for (const [lon, lat] of polygon[0] || []) {
+          b[0] = Math.min(b[0], lat); b[1] = Math.min(b[1], lon); b[2] = Math.max(b[2], lat); b[3] = Math.max(b[3], lon);
+        }
+        return b;
+      });
+      const largest = parts.reduce((a, b) => (b[2] - b[0]) * (b[3] - b[1]) > (a[2] - a[0]) * (a[3] - a[1]) ? b : a);
+      const east = largest[1] + largest[3] > 0;
+      v = union(parts.filter(b => (b[1] + b[3] > 0) === east));
+    }
+    views.set(f, v);
+    return v;
+  }
   const union = list => list.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], [90, 180, -90, -180]);
   const bounds = b => [[b[0], b[1]], [b[2], b[3]]];
   const around = (p, d = AROUND) => [p.lat - d, p.lon - d * 2, p.lat + d, p.lon + d * 2];
@@ -284,10 +310,12 @@ Promising.builtins ||= {};
     if (found) return found;
     const [latField, lonField] = words(source.point);
     found = [];
+    // Those without a place on the map (no latitude) are still listed in the legend
     for (const item of list) {
       const lat = number(item[latField]), lon = number(item[lonField]);
-      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) continue;
-      found.push({ source, item, lat, lon, name: String((source.name && item[source.name]) ?? ''), key: keyOf(source, item) });
+      const located = Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+      found.push({ source, item, lat: located ? lat : NaN, lon: located ? lon : NaN, located,
+        name: String((source.name && item[source.name]) ?? ''), key: keyOf(source, item) });
     }
     placesOf.set(list, found);
     return found;
@@ -584,6 +612,7 @@ Promising.builtins ||= {};
     m.itemLink = String(vars['item-link'] ?? 'More');
     m.min = Math.max(1, parseInt(vars['search-min'], 10) || 1);
     m.cluster = !no(vars.cluster);
+    m.pointRows = vars['point-rows'] === true || vars['point-rows'] === 'true';
     m.hint = String(vars['search-hint'] ?? '{n} more…');
     m.outside = ['solo', 'spotlight', 'beacon'].includes(String(H.get(model, String(vars['search-outside'] ?? '')) ?? '')) ? String(H.get(model, String(vars['search-outside']))) : 'beacon';
     m.more = String(vars['search-more'] ?? '{n} more');
@@ -669,11 +698,15 @@ Promising.builtins ||= {};
     // On the field around it, not the field itself: Safari draws a search field of its own
     // only as long as nothing else is drawn on it
     m.field.classList.add('promising-map-searching');
+    // Emptied (the field's ×, Escape): the whole legend again at once, the marked box at its top
+    const emptied = !term.trim();
     const filter = () => {
       m.field.classList.remove('promising-map-searching');
       refresh(m);
+      const row = emptied && m.table.querySelector('[aria-current]');
+      if (row) toTop(m, row, false);
     };
-    if (now) filter();
+    if (now || emptied) filter();
     else m.filtering = setTimeout(filter, FILTERING);
     clearTimeout(m.later);
     // Into the model and the address without drawing the page again (the field keeps its focus)
@@ -721,7 +754,7 @@ Promising.builtins ||= {};
     try {
       const chosen = await locate(m, place);
       chosen[place.source.id] = place.key;
-      m.close = place;
+      m.close = place.located ? place : null;
       go(m, chosen);
     } finally {
       m.locating = false;
@@ -856,7 +889,7 @@ Promising.builtins ||= {};
     let fetched = 0;
     const fetch = () => fetched++ < FETCH;
     const full = () => count >= ROWS;
-    const add = row => { count++; plain.push(row); };
+    const add = (...rows) => { count++; plain.push(...rows); };
 
     // In a part, searching: what in it holds what was typed
     const found = (layer, f, depth, into) => {
@@ -871,11 +904,12 @@ Promising.builtins ||= {};
         }
         return;
       }
-      // Not loaded (or not divided): its points; those of the last layer are in its row
-      if (layer === m.layers.at(-1)) return;
+      // Not loaded (or not divided): its points; those of the last layer are in its row, or
+      // rows of their own (point-rows)
+      if (layer === m.layers.at(-1) && !m.pointRows) return;
       for (const place of placesIn(m, layer, f)) {
         if (full()) return;
-        if (pointHit(m, place)) into.push(pointRow(m, place, depth));
+        if (pointHit(m, place)) into.push(...(m.pointRows ? itemRows(m, place, depth) : [pointRow(m, place, depth)]));
       }
     };
 
@@ -899,6 +933,20 @@ Promising.builtins ||= {};
       }
     };
 
+    // point-rows: the points of an area as rows a level below it; the one chosen, and what is
+    // told about it, marked in a box of their own
+    const items = (k, depth, up) => {
+      const list = sorted({ name: 'name' }, placesIn(m, k.layer, k.feature).map(p => ({ id: p.key, properties: { name: p.name }, place: p })));
+      sift('items ' + keyOfArea(k.layer, k.feature), list.map(x => ({ place: x.place, hit: pointHit(m, x.place) })), null, depth,
+        ({ place }) => {
+          if (!isChosen(m, place)) return add(...itemRows(m, place, depth));
+          if (plain.length) blocks.push(H.el('tbody', plain));
+          plain = [];
+          blocks.push(H.el('tbody', { class: 'promising-legend-group' }, itemRows(m, place, depth, up)));
+          count++;
+        });
+    };
+
     // A marked row and its parts, in a box of their own
     // (A row whose one area of the next layer was gone into by itself, Sorsele's one valdistrikt:
     // that area is its part, and the points of the row's area in none of it are shown too.)
@@ -908,7 +956,12 @@ Promising.builtins ||= {};
       const alone = k && area && k.feature !== area.feature && !k.whole;
       const parts = alone ? [{ layer: k.layer, feature: k.feature, colour: null }] : k && !k.whole ? k.parts : m.parts;
       const inside = [row];
-      if (k && !alone && !parts.length) inside.push(...pointInfo(m, k.layer, k.feature));
+      if (k && !alone && !parts.length && m.pointRows) {
+        const list = placesIn(m, k.layer, k.feature);
+        sift('items ' + keyOfArea(k.layer, k.feature), sorted({ name: 'name' }, list.map(p => ({ id: p.key, properties: { name: p.name }, place: p })))
+          .map(x => ({ place: x.place, hit: pointHit(m, x.place) })), inside, depth + 1,
+        ({ place }, into) => { into.push(...itemRows(m, place, depth + 1)); count++; });
+      } else if (k && !alone && !parts.length) inside.push(...pointInfo(m, k.layer, k.feature));
       const back = () => row.querySelector('.promising-legend-name')?.focus();
       const searching = parts.length && searched(parts[0].layer);
       sift('parts ' + (k ? keyOfArea(k.layer, k.feature) : 'top'),
@@ -954,8 +1007,14 @@ Promising.builtins ||= {};
       sift('level ' + t.layer.id + ' ' + t.picked.map(f => f.id).join(), sorted(t.layer, list).map(f => ({ f, hit: t.picked.includes(f) || !searching || hits(m, t.layer, f) })),
         null, depth, ({ f }, into, miss) => {
           const picked = t.picked.includes(f);
-          const r = areaRow(m, t.layer, f, picked ? (last ? 'marked' : 'path') : 'shaded', depth, { up, miss });
-          if (picked && last) group(r, m.marked.find(k => k.feature === f) ?? (m.marked.length === 1 ? m.marked[0] : null), depth, { layer: t.layer, feature: f });
+          // point-rows with a point of it chosen: the area is on the way in, the point is marked
+          const k = picked && last ? m.marked.find(x => x.feature === f) ?? (m.marked.length === 1 ? m.marked[0] : null) : null;
+          const pointMarked = !!k && m.pointRows && !k.parts.length && placesIn(m, k.layer, k.feature).some(p => isChosen(m, p));
+          const r = areaRow(m, t.layer, f, picked ? (last && !pointMarked ? 'marked' : 'path') : 'shaded', depth, { up, miss });
+          if (pointMarked) {
+            add(r);
+            items(k, depth + 1, r.go);
+          } else if (picked && last) group(r, k, depth, { layer: t.layer, feature: f });
           else add(r);
           if (picked && !last) level(j + 1, depth + 1, r.go);
           else if (!picked && searching && !miss) found(t.layer, f, depth + 1, plain);
@@ -973,8 +1032,9 @@ Promising.builtins ||= {};
     const list = shownPlaces(m).length ? placesIn(m, layer, f) : null;
     return row(m, {
       key: keyOfArea(layer, f), name: nameOf(layer, f), state, depth, colour, up, home: own(m, layer, f), miss,
-      count: list && !end ? list.filter(p => pointHit(m, p)).length : null,
-      points: list && end ? list : null,
+      count: list && (!end || m.pointRows) ? list.filter(p => pointHit(m, p)).length : null,
+      points: list && end && !m.pointRows ? list : null,
+      open: !!list && m.pointRows && state === 'marked' && list.some(p => isChosen(m, p)),
       go: event => choose(m, layer, f, event),
     });
   }
@@ -1001,7 +1061,7 @@ Promising.builtins ||= {};
   {
     const marked = r.state === 'marked';
     // A point of it chosen: the area itself is a tab one can click, back to the area alone
-    const open = !!r.points?.some(p => String(m.chosen[p.source.id] ?? '') === p.key);
+    const open = r.open || !!r.points?.some(p => String(m.chosen[p.source.id] ?? '') === p.key);
     const name = H.el('button', { type: 'button', class: 'promising-legend-name',
       onfocus: () => hover(m, r.key, true), onblur: () => hover(m, r.key, false) },
     H.el('span', { class: ['promising-swatch', 'promising-' + r.state], 'aria-hidden': 'true' }),
@@ -1068,13 +1128,15 @@ Promising.builtins ||= {};
       class: ['promising-legend-point', chosen && 'promising-chosen', !pointHit(m, place) && 'promising-dim'],
       'aria-expanded': String(chosen),
       onclick: () => {
+        if (chosen) return again(m);
         hold(m, el, keyOfPoint(place));
         pick(m, place);
       },
       onmouseenter: () => spot(m, place, true), onmouseleave: () => spot(m, place, false),
       onfocus: () => spot(m, place, true), onblur: () => spot(m, place, false),
     },
-    H.el('span', { class: 'promising-dot', 'aria-hidden': 'true' }),
+    H.el('span', { class: ['promising-dot', !place.located && 'promising-dot-nowhere'], 'aria-hidden': 'true',
+      title: place.located ? null : 'Not on the map' }),
     H.el('span', highlight(m, place.name)));
     m.rows.set(keyOfPoint(place), el);
     return el;
@@ -1096,16 +1158,38 @@ Promising.builtins ||= {};
       const key = String(m.chosen[s.id] ?? '');
       if (!key) continue;
       const place = placesIn(m, layer, f).find(p => p.source === s && p.key === key);
-      if (!place) continue;
-      const facts = m.itemInfo.map(([field, label]) => set(place.item[field])
-        ? H.el('div', H.el('dt', label), H.el('dd', String(place.item[field]))) : null);
-      out.push(H.el('tr', { class: 'promising-legend-info', style: { '--depth': 0 } },
-        H.el('td', { colspan: '2' },
-          H.el('strong', place.name),
-          H.el('dl', facts),
-          m.itemPage ? link(m, place) : null)));
+      if (place) out.push(about(m, place, true));
     }
     return out;
+  }
+
+  const isChosen = (m, place) => String(m.chosen[place.source.id] ?? '') === place.key;
+
+  // What item-info tells about a point, and a link to its page; with its name when it is not
+  // right above it (a tab beside an area's name)
+  function about (m, place, named)
+  {
+    const facts = m.itemInfo.map(([field, label]) => set(place.item[field])
+      ? H.el('div', H.el('dt', label), H.el('dd', String(place.item[field]))) : null);
+    return H.el('tr', { class: ['promising-legend-info', !named && 'promising-legend-info-below'], style: { '--depth': 0 } },
+      H.el('td', { colspan: '2' },
+        named ? H.el('strong', place.name) : null,
+        H.el('dl', facts),
+        m.itemPage ? link(m, place) : null));
+  }
+
+  // point-rows: a point as a row of its own, a level below its area; chosen, what is told
+  // about it right below it
+  function itemRows (m, place, depth, up = null)
+  {
+    const chosen = isChosen(m, place);
+    const button = point(m, place);
+    const tr = H.el('tr', { class: ['promising-legend-points', 'promising-legend-item', chosen && 'promising-legend-item-open'], style: { '--depth': depth },
+      'aria-current': chosen ? 'true' : null },
+    H.el('th', { scope: 'row', colspan: '2' }, button));
+    m.rows.set('row ' + keyOfPoint(place), tr);
+    if (up) m.ups.set(button, up);
+    return chosen ? [tr, about(m, place, false)] : [tr];
   }
 
   function link (m, place)
@@ -1125,7 +1209,7 @@ Promising.builtins ||= {};
       event.preventDefault();
       focused.click();
     } else if (event.key === 'ArrowLeft') {
-      const up = m.ups.get(focused.closest('tr')?.querySelector('.promising-legend-name'));
+      const up = m.ups.get(focused.closest('tr')?.querySelector('.promising-legend-name, .promising-legend-point'));
       if (up) {
         event.preventDefault();
         m.anchor = { key: null };
@@ -1160,7 +1244,7 @@ Promising.builtins ||= {};
     m.rows.get(keyOfPoint(place))?.classList.toggle('promising-hover', on);
     m.spot?.remove();
     m.spot = null;
-    if (on && m.leaflet && m.showMap) {
+    if (on && m.leaflet && m.showMap && place.located) {
       m.spot = new L.CircleMarker([place.lat, place.lon], { pane: 'promising-points', radius: 11, interactive: false,
         className: 'promising-spot' }).addTo(m.leaflet);
     }
@@ -1182,8 +1266,6 @@ Promising.builtins ||= {};
       zoomSnap: 0, zoomDelta: 0.5, scrollWheelZoom: false,
       // Shift is for marking several, not for zooming to a box
       boxZoom: false,
-      // Never past the edge of the world
-      maxBounds: WORLD, maxBoundsViscosity: 1,
     });
     wheel(map);
     map.zoomControl?.setPosition('bottomright');
@@ -1191,12 +1273,14 @@ Promising.builtins ||= {};
     m.canvas = new L.Canvas({ pane: 'promising-points', padding: 0.2 });
     m.canvasTop = new L.Canvas({ pane: 'promising-top', padding: 0.2 });
     if (m.tiles && m.tiles !== 'none') {
-      new L.TileLayer(m.tiles, { maxZoom: 19, noWrap: true, attribution: plain(m.attribution) }).addTo(map);
+      // Only the tiles of the one world: outside it there are none (the server answers 400)
+      new L.TileLayer(m.tiles, { maxZoom: 19, noWrap: true, bounds: WORLD, attribution: plain(m.attribution) }).addTo(map);
     }
     map.setView([62, 16], 4);
     // Points grow, and become one or apart again, once one has stopped zooming
     let later = 0;
     map.on('zoomend', () => { clearTimeout(later); later = setTimeout(() => points(m, true), 120); });
+    map.on('moveend', () => keepWorld(m));
     // Where the map is, to be there again when one comes back to the page
     map.on('moveend', () => { if (m.el.isConnected && m.frame.clientWidth) m.view = { center: map.getCenter(), zoom: map.getZoom() }; });
     // The points under the areas: a click near one goes to it, pointing at one names it
@@ -1219,8 +1303,27 @@ Promising.builtins ||= {};
     const map = m.leaflet;
     if (!map || !m.frame.clientWidth || !m.frame.clientHeight) return false;
     map.invalidateSize({ pan: false });
-    map.setMinZoom(Math.max(0, map.getBoundsZoom(WORLD, true)));
+    // Out until one world fills the room beside the legend (a world is 256 pixels at zoom 0)
+    const [left, width, height] = space(m);
+    map.setMinZoom(Math.max(0, Math.log2(Math.max(1, Math.min(width - left, height) - 16) / 256)));
     return true;
+  }
+
+  // The room beside the legend: [its left edge, the frame's width, its height]
+  const space = m => [m.side.hidden || !m.showLegend ? 0 : m.side.offsetLeft + m.side.offsetWidth, m.frame.clientWidth, m.frame.clientHeight];
+
+  // Moved freely, also past the edge of the world, but the world always under the middle of
+  // the room beside the legend, so it cannot be lost
+  function keepWorld (m)
+  {
+    const map = m.leaflet;
+    const [left, width, height] = space(m);
+    if (!width || !height) return;
+    const x = (left + width) / 2, y = height / 2;
+    const nw = map.latLngToContainerPoint([WORLD[1][0], WORLD[0][1]]), se = map.latLngToContainerPoint([WORLD[0][0], WORLD[1][1]]);
+    const dx = x < nw.x ? nw.x - x : x > se.x ? se.x - x : 0;
+    const dy = y < nw.y ? nw.y - y : y > se.y ? se.y - y : 0;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) map.panBy([dx, dy]);
   }
 
   // The room beside the legend
@@ -1423,7 +1526,7 @@ Promising.builtins ||= {};
     m.scroll = false;
     const row = m.table.querySelector('[aria-current]');
     if (!row) return;
-    if (wanted) row.querySelector('.promising-legend-name')?.focus({ preventScroll: true });
+    if (wanted) row.querySelector('.promising-legend-name, .promising-legend-point')?.focus({ preventScroll: true });
     const marked = [...m.table.querySelectorAll('[aria-current]')].map(r => [...m.rows].find(([, x]) => x === r)?.[0]).join();
     const changed = marked !== m.revealed;
     m.revealed = marked;
@@ -1497,6 +1600,7 @@ Promising.builtins ||= {};
       const mine = [];
       const pairs = [];
       const row = trail.filter((t, i) => !t.auto && i > m.top).at(-1);
+      const insides = [];
       for (const k of m.marked) {
         const key = row && !k.whole ? keyOfArea(row.picked.length > 1 ? k.layer : row.layer, row.picked.length > 1 ? k.feature : row.feature)
           : m.top >= 0 ? keyOfArea(trail[m.top].layer, trail[m.top].feature) : 'top';
@@ -1506,8 +1610,24 @@ Promising.builtins ||= {};
           onEachFeature: (f, path) => keep(m, key, null, f, path) });
         mine.push(halo, edge);
         pairs.push([edge, halo]);
+        // Its inside, to click, under its parts: with a point chosen in it (zoomed in on a
+        // vallokal), back to the area; otherwise shown again
+        if (!k.whole) insides.push(new L.GeoJSON(k.feature, { pane: 'promising-shaded', smoothFactor: 1.5,
+          style: { className: 'promising-area promising-marked-inside', stroke: false, fillOpacity: 0 },
+          onEachFeature: (f, path) => {
+            path.bindTooltip(H.el('span', nameOf(k.layer, f)), { sticky: true });
+            path.on('click', event => {
+              if (near(m, event.containerPoint)) return;
+              m.scroll = true;
+              if (m.points.some(s => set(m.chosen[s.id])) || m.marked.length > 1) choose(m, k.layer, f, event.originalEvent);
+              else again(m);
+            });
+            path.on('pointerover', () => hover(m, key, true));
+            path.on('pointerout', () => hover(m, key, false));
+          } }));
       }
       swap(m, 'mine', mine.length ? new L.LayerGroup(mine) : null);
+      swap(m, 'inside', insides.length ? new L.LayerGroup(insides) : null);
       outside(m, pairs);
     }
     marks(m);
@@ -1518,9 +1638,9 @@ Promising.builtins ||= {};
     // The last area with its points; a point clicked, close.
     const place = JSON.stringify([trail.map(t => [t.layer.id, t.picked.map(f => f.id)]), m.points.map(s => m.chosen[s.id] ?? null)]);
     if (place !== m.place) {
-      let target = m.marked.length ? union(m.marked.map(k => box(k.feature))) : m.parts.length ? union(m.parts.map(p => box(p.feature))) : null;
+      let target = m.marked.length ? union(m.marked.map(k => view(k.feature))) : m.parts.length ? union(m.parts.map(p => view(p.feature))) : null;
       if (lit) {
-        const mine = shownPlaces(m).flatMap(([, list]) => list.filter(p => belongs(p, lit.layer, lit.feature)));
+        const mine = shownPlaces(m).flatMap(([, list]) => list.filter(p => p.located && belongs(p, lit.layer, lit.feature)));
         if (mine.length) target = union([target, ...mine.map(p => around(p, 0.0005))]);
       }
       if (m.close) target = around(m.close);
@@ -1585,7 +1705,7 @@ Promising.builtins ||= {};
         if (!Array.isArray(list)) continue;
         let n = 0;
         for (const place of places(s, list)) {
-          if (!pointHit(m, place) || !seen(m, place)) continue;
+          if (!place.located || !pointHit(m, place) || !seen(m, place)) continue;
           const state = String(m.chosen[s.id] ?? '') === place.key ? 'chosen'
             : !inMarked.length ? 'in' : inMarked.some(k => belongs(place, k.layer, k.feature)) ? (lit ? 'chosen' : 'in') : 'out';
           if (state !== 'out') n++;

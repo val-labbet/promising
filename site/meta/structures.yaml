@@ -156,7 +156,15 @@
       - icon: 🗳️
       - asked:
         - lokal
-        - öppen
+        - karta
+        - karta.län:
+          - from: filter.län
+          - when: asked.filter.fokus in (län, kommuner)
+        - karta.kommuner:
+          - from: filter.kommun
+          - when: asked.filter.fokus == kommuner
+        - visa: filter.visa
+        - sök: filter.sök
       - structure:
         - href: röstningslokal
         - title: Röstningslokal
@@ -184,7 +192,9 @@
       - icon: 🌍
       - asked:
         - myndighet
-        - öppen
+        - plats
+        - visa: filter.visa
+        - sök: filter.sök
       - structure:
         - href: utlandsmyndighet
         - title: Utlandsmyndighet

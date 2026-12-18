@@ -1,44 +1,46 @@
 - p:
-  - text: Röstningslokaler för förtidsröstning, per län och kommun.
-- funneling-table:
-  - in: röstningslokaler
-  - by: LÄN, KOMMUN
-  - name: LOKAL
-  - key: LÄNSKOD, KOMMUNKOD, LOKAL, GATUADRESS
-  - open: asked.öppen
-  - total: Totalt
+  - text: Röstningslokaler för förtidsröstning, per län och kommun. Håll in skift för att markera flera.
+- filter:
+  - name: visa
+  - to: asked.visa
+  - as: buttons
+- map:
+  - id: röstningslokaler
+  - at: asked.karta
+  - layers: rike, län, kommuner
+  - points: röstningslokaler
+  - cluster: false
+  - point-rows: true
+  - all: Hela landet
+  - legend: true
+  - search: asked.sök
+  - placeholder: Sök område eller röstningslokal
+  - search-min: 3
+  - search-hint: Skriv {n} tecken till, eller tryck Enter
+  - search-outside: asked.filter.sökning
+  - search-more: '{n} till som inte matchar'
   - item-page: röstningslokal
   - item-param: lokal
+  - item-info:
+    - GATUADRESS: Adress
+    - ORT: Ort
+    - LÄGESBESKRIVNING: Läge
+    - TELEFONNUMMER: Telefon
+    - RULLSTOLSANPASSAD_LOKAL: Rullstolsanpassad
+    - PARKERING: Parkering
+  - item-link: Öppettider och mer
+  - home:
+    - län: asked.filter.län
+    - kommuner: asked.filter.kommun
+  - home-until: asked.filter.fokus
+  - around: asked.filter.utanför
+  - legend-if: asked.visa in (tabell)
+  - map-if: asked.visa in (karta)
+  - search-if: asked.visa in (sök)
+  - fullscreen: true
+  - height: fill
 - button:
   - text: + Ny röstningslokal
   - to: asked.lokal
   - value: null
   - go: röstningslokal
-- h2:
-  - text: Hitta en röstningslokal
-- search-field:
-  - in: röstningslokaler
-  - fields:
-    - LOKAL
-    - GATUADRESS
-    - ORT
-    - KOMMUN
-  - placeholder: Sök på ort, adress eller lokal…
-  - max: 20
-  - ul:
-    - class: search-hits
-    - per:
-      - search.hits[v]:
-        - li:
-          - a:
-            - href: page:röstningslokal?lokal={v.LÄNSKOD}/{v.KOMMUNKOD}/{v.LOKAL}/{v.GATUADRESS}
-            - strong:
-              - text: '{v.LOKAL}'
-            - br: []
-            - small:
-              - text: '{v.GATUADRESS}, {v.ORT} ({v.KOMMUN})'
-  - if:
-    - search.none:
-      - p:
-        - class: search-empty
-        - text: Ingen hittades.

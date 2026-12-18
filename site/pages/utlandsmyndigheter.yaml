@@ -1,14 +1,41 @@
 - p:
-  - text: Ambassader och konsulat där man kan rösta från utlandet, per land.
-- funneling-table:
-  - in: utlandsmyndigheter
-  - by: LAND
-  - name: NAMN
-  - key: LANDKOD, NAMN
-  - open: asked.öppen
-  - total: Totalt
+  - text: Ambassader och konsulat där man kan rösta från utlandet, per land. Platserna är ungefärliga, efter orten. Håll in skift för att markera flera.
+- filter:
+  - name: visa
+  - to: asked.visa
+  - as: buttons
+- map:
+  - id: utlandsmyndigheter
+  - at: asked.plats
+  - layers: länder
+  - points: utlandsmyndigheter
+  - point-rows: true
+  - cluster: false
+  - all: Hela världen
+  - legend: true
+  - search: asked.sök
+  - placeholder: Sök land, ort eller myndighet
+  - search-min: 3
+  - search-hint: Skriv {n} tecken till, eller tryck Enter
+  - search-outside: asked.filter.sökning
+  - search-more: '{n} till som inte matchar'
   - item-page: utlandsmyndighet
   - item-param: myndighet
+  - item-info:
+    - ADRESS1: Adress
+    - ADRESS2: ''
+    - ADRESS3: ''
+    - ADRESS4: ''
+    - ÖPPETTIDER: Öppettider
+    - TELNR: Telefon
+    - EPOST: E-post
+    - HEMSIDA: Hemsida
+  - item-link: Mer om myndigheten
+  - legend-if: asked.visa in (tabell)
+  - map-if: asked.visa in (karta)
+  - search-if: asked.visa in (sök)
+  - fullscreen: true
+  - height: fill
 - button:
   - text: + Ny utlandsmyndighet
   - to: asked.myndighet

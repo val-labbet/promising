@@ -28,6 +28,9 @@
   - file: utlmynd.json
   - key: LANDKOD, NAMN
   - name: NAMN
+  - point: LATITUD, LONGITUD
+  - areas:
+    - länder: ISO
 - source:
   - id: incidenter
   - title: Incidenter
@@ -38,6 +41,14 @@
   - id: folkbokföring
   - title: Folkbokföringen
   - service: true
+- source:
+  - id: länder
+  - title: Länder
+  - about: De länder där det finns en utlandsmyndighet, från Natural Earth (fri att använda).
+  - file: geo/länder.geojson
+  - key: ISO
+  - name: Land
+  - area: true
 - source:
   - id: rike
   - title: Riket

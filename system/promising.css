@@ -1078,9 +1078,13 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   overflow: hidden;
 }
 
-/* Leaflet makes the frame position: relative */
+/* Leaflet makes the frame position: relative. Outside the world nothing: the page shows */
 .promising-map-frame {
   height: 100%;
+}
+
+.promising-map-frame.leaflet-container {
+  background: transparent;
 }
 
 /* The legend: on the map, at the left, scrolled on its own (without a bar) */
@@ -1397,6 +1401,17 @@ path.promising-part.promising-dim {
   fill-opacity: var(--promising-part-dim-opacity);
 }
 
+/* The inside of the marked area: clear, to click (back from a point to the area) */
+path.promising-marked-inside {
+  stroke: none;
+  fill: var(--promising-veil);
+  fill-opacity: 0;
+}
+
+path.promising-marked-inside.promising-hover {
+  fill-opacity: var(--promising-part-hover-opacity);
+}
+
 path.promising-band {
   stroke: var(--band, var(--promising-part));
   stroke-width: calc(var(--promising-band-width) * 2);
@@ -1496,6 +1511,29 @@ path.promising-spot {
   border-radius: var(--promising-legend-box-radius);
   background: var(--promising-legend-marked);
   box-shadow: var(--promising-legend-box-shadow);
+}
+
+/* point-rows: a point as a row of its own below its area, the whole row its button; chosen,
+   white and bold, with what is told about it right below */
+.promising-map-legend tr.promising-legend-item > th {
+  grid-column: 1 / -1;
+  padding: 0;
+}
+
+.promising-map-legend tr.promising-legend-item > th > .promising-legend-point {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--promising-legend-padding);
+  padding-left: calc(0.5rem + var(--depth, 0) * var(--promising-legend-indent));
+}
+
+.promising-map-legend tr.promising-legend-item-open {
+  background: var(--promising-legend-marked);
+}
+
+.promising-map-legend tr.promising-legend-info-below td {
+  padding-top: 0;
+  padding-left: calc(0.5rem + var(--depth-info, 2) * var(--promising-legend-indent) + var(--promising-dot-size) + 0.4rem);
 }
 
 /* Searching: what was typed marked in the names; what does not hold it grey */
@@ -1742,6 +1780,12 @@ path.promising-spot {
   height: var(--promising-dot-size);
   border-radius: 50%;
   background: var(--promising-point);
+}
+
+/* A point with no place on the map: a ring, not a dot */
+.promising-dot.promising-dot-nowhere {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--promising-point);
 }
 
 .promising-chosen > .promising-dot {
