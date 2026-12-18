@@ -403,7 +403,7 @@ Promising.builtins ||= {};
   // Whether a place is in the world one sees (one's own area, when it is alone)
   const seen = (m, place) => !m.bound || belongs(place, m.bound.layer, m.bound.feature);
   // The places in what is marked (all one sees at the top)
-  const markedPlaces = m => m.marked.some(k => !k.whole) ? m.marked.flatMap(k => placesIn(m, k.layer, k.feature))
+  const markedPlaces = m => m.held.some(k => !k.whole) ? m.held.flatMap(k => placesIn(m, k.layer, k.feature))
     : shownPlaces(m).flatMap(([, list]) => list).filter(p => seen(m, p));
 
   // What was typed is in a place's name
@@ -451,16 +451,22 @@ Promising.builtins ||= {};
     m.top = solo ? at(solo) : -1;
     m.bound = solo && m.top >= 0 ? { layer: solo, feature: trail[m.top].feature } : null;
     m.alone = m.top;
+    // Spotlight (undanstoppat): down to one's own area's level, only the way in, nothing beside
+    // it, wherever one has gone; the rest is reached from the rows above (Hela landet opens
+    // all the län). The points are those of the deepest area on the way there.
     const spot = mine.filter(l => m.around[l.id] === 'spotlight' && m.layers.indexOf(l) > (solo ? m.layers.indexOf(solo) : -1)).at(-1);
     if (spot) {
-      const i = at(spot);
-      if (i >= 0 && trail[i].picked.length === 1 && String(trail[i].feature.id) === String(m.home[spot.id])) {
-        m.alone = i;
-        m.bound ||= { layer: spot, feature: trail[i].feature };
-      }
+      const upto = m.layers.indexOf(spot);
+      trail.forEach((t, i) => { if (m.layers.indexOf(t.layer) <= upto && i > m.alone) m.alone = i; });
+      const t = trail[m.alone];
+      if (!m.bound && t && !t.whole && t.picked.length === 1) m.bound = { layer: t.layer, feature: t.feature };
     }
     const last = trail.at(-1);
     m.marked = last ? last.picked.map(feature => ({ layer: last.layer, feature, whole: last.whole })) : [];
+    // What the marked row holds: the marked areas, or, when the last was gone into by itself
+    // (Sorsele's one valdistrikt), the one above it, so its points are all in it
+    const row = trail.filter((t, i) => !t.auto && i > m.top).at(-1);
+    m.held = last?.auto && !last.whole && row ? row.picked.map(feature => ({ layer: row.layer, feature, whole: false })) : m.marked;
     // Each marked area's parts, sorted, each with a colour unlike its neighbours' (also those
     // of another marked area); nothing marked: the first layer
     const listed = (layer, features) => sorted(layer, features).map(f => ({ layer, feature: f, colour: null }));
@@ -489,7 +495,7 @@ Promising.builtins ||= {};
   function create (id)
   {
     const m = { id, hidden: {}, term: '', find: '', leaflet: null, drawn: {}, paths: new Map(), rows: new Map(), ups: new Map(),
-      within: new Map(), hits: new Map(), asked: new Set(), clips: [], marked: [], parts: [], home: {}, around: {} };
+      within: new Map(), hits: new Map(), asked: new Set(), clips: [], marked: [], held: [], parts: [], home: {}, around: {} };
     m.frame = H.el('div', { class: 'promising-map-frame' });
     m.search = H.el('input', {
       type: 'search', class: 'promising-map-search',
@@ -680,9 +686,9 @@ Promising.builtins ||= {};
     for (const l of m.layers) {
       if (l === layer) {
         chosen[l.id] = String(feature.id);
-        const siblings = m.marked.length && m.marked[0].layer === layer && m.marked.every(k => !k.whole);
+        const siblings = m.held.length && m.held[0].layer === layer && m.held.every(k => !k.whole);
         if (several(event) && siblings) {
-          const now = m.marked.map(k => String(k.feature.id));
+          const now = m.held.map(k => String(k.feature.id));
           const ids = now.includes(String(feature.id)) ? now.filter(id => id !== String(feature.id)) : [...now, String(feature.id)];
           if (ids.length) chosen[l.id] = ids.join(',');
           else delete chosen[l.id];
@@ -762,7 +768,7 @@ Promising.builtins ||= {};
   {
     if (!m.showSearch || m.showLegend || !m.find || !m.where || m.where.loading) return H.mount(m.found);
     const hits = [];
-    const marked = m.marked.filter(k => !k.whole);
+    const marked = m.held.filter(k => !k.whole);
     const depthOf = layer => m.layers.indexOf(layer);
     m.layers.forEach((layer, depth) => {
       if (marked.length && depth <= depthOf(marked[0].layer)) return;
@@ -852,12 +858,15 @@ Promising.builtins ||= {};
     };
 
     // A marked row and its parts, in a box of their own
-    const group = (row, k, depth) => {
+    // (A row whose one area of the next layer was gone into by itself, Sorsele's one valdistrikt:
+    // that area is its part, and the points of the row's area in none of it are shown too.)
+    const group = (row, k, depth, area = null) => {
       if (plain.length) blocks.push(H.el('tbody', plain));
       plain = [];
-      const parts = k && !k.whole ? k.parts : m.parts;
+      const alone = k && area && k.feature !== area.feature && !k.whole;
+      const parts = alone ? [{ layer: k.layer, feature: k.feature, colour: null }] : k && !k.whole ? k.parts : m.parts;
       const inside = [row];
-      if (k && !parts.length) inside.push(...pointInfo(m, k.layer, k.feature));
+      if (k && !alone && !parts.length) inside.push(...pointInfo(m, k.layer, k.feature));
       const back = () => row.querySelector('.promising-legend-name')?.focus();
       for (const p of parts) {
         if (full()) break;
@@ -870,7 +879,7 @@ Promising.builtins ||= {};
       // The points in the marked area in none of its parts (a vallokal of a valdistrikt no more)
       if (parts.length) {
         const ids = new Set(parts.map(p => String(p.feature.id)));
-        for (const place of k && !k.whole ? placesIn(m, k.layer, k.feature) : markedPlaces(m)) {
+        for (const place of alone ? placesIn(m, area.layer, area.feature) : k && !k.whole ? placesIn(m, k.layer, k.feature) : markedPlaces(m)) {
           const id = areaOf(place.source, place.item, parts[0].layer);
           if (id !== null && !ids.has(id) && pointHit(m, place)) inside.push(pointRow(m, place, depth + 1));
         }
@@ -902,7 +911,7 @@ Promising.builtins ||= {};
         if (full()) return;
         const picked = t.picked.includes(f);
         const r = areaRow(m, t.layer, f, picked ? (last ? 'marked' : 'path') : 'shaded', depth, { up });
-        if (picked && last) group(r, m.marked.find(k => k.feature === f), depth);
+        if (picked && last) group(r, m.marked.find(k => k.feature === f) ?? (m.marked.length === 1 ? m.marked[0] : null), depth, { layer: t.layer, feature: f });
         else add(r);
         if (picked && !last) level(j + 1, depth + 1, r.go);
       }
@@ -930,18 +939,21 @@ Promising.builtins ||= {};
   function row (m, r)
   {
     const marked = r.state === 'marked';
+    // A point of it chosen: the area itself is a tab one can click, back to the area alone
+    const open = !!r.points?.some(p => String(m.chosen[p.source.id] ?? '') === p.key);
     const name = H.el('button', { type: 'button', class: 'promising-legend-name',
       onfocus: () => hover(m, r.key, true), onblur: () => hover(m, r.key, false) },
     H.el('span', { class: ['promising-swatch', 'promising-' + r.state], 'aria-hidden': 'true' }),
     H.el('span', r.name));
     const tr = H.el('tr', {
-      class: ['promising-area', 'promising-' + r.state, r.points && 'promising-legend-end', r.home && 'promising-home'],
+      class: ['promising-area', 'promising-' + r.state, r.points && 'promising-legend-end', r.home && 'promising-home',
+        open && 'promising-legend-point-open'],
       style: { '--depth': r.depth, '--band': r.colour },
       'aria-current': marked ? 'true' : null,
       // A point in the row goes to the point, not into the row
       onclick: event => {
         if (event.target.closest('.promising-legend-point, a')) return;
-        if (!marked || several(event)) {
+        if (!marked || several(event) || open) {
           hold(m, tr, r.key);
           r.go(event);
         } else again(m);
@@ -978,6 +990,10 @@ Promising.builtins ||= {};
     const box = (row.closest('.promising-legend-group') ?? row).getBoundingClientRect();
     const top = m.side.getBoundingClientRect().top + (m.field.parentNode === m.side ? m.field.offsetHeight : 0);
     const to = m.side.scrollTop + box.top - top - 6;
+    // Room below the rows, as much as it takes for this box to reach the top, and no more
+    const room = parseFloat(m.side.style.getPropertyValue('--promising-legend-room')) || 0;
+    const need = to + m.side.clientHeight - (m.side.scrollHeight - room);
+    m.side.style.setProperty('--promising-legend-room', Math.max(0, Math.ceil(need)) + 'px');
     if (smooth && !still() && m.side.scrollTo) m.side.scrollTo({ top: to, behavior: 'smooth' });
     else m.side.scrollTop = to;
   }
@@ -1003,10 +1019,12 @@ Promising.builtins ||= {};
     return el;
   }
 
+  // A point in no area of the last layer (a vallokal of a valdistrikt there is no more): in the
+  // points' column, with the area's empty
   function pointRow (m, place, depth)
   {
-    return H.el('tr', { class: 'promising-legend-points', style: { '--depth': depth } },
-      H.el('th', { scope: 'row' }, point(m, place)), H.el('td'));
+    return H.el('tr', { class: 'promising-legend-points promising-legend-end', style: { '--depth': depth } },
+      H.el('th', { scope: 'row' }), H.el('td', point(m, place)));
   }
 
   // The row about the point chosen in an area: what item-info names, and a link to its page
@@ -1492,7 +1510,7 @@ Promising.builtins ||= {};
     const zoom = m.leaflet.getZoom();
     const close = zoom >= CLOSE || m.parts[0]?.layer === m.layers.at(-1) || !!lit;
     const lists = m.points.filter(s => !m.hidden[s.id]).map(s => [s, loaded(s.file)]);
-    const inMarked = m.marked.filter(k => !k.whole);
+    const inMarked = m.held.filter(k => !k.whole);
     const key = JSON.stringify([lists.map(([s, list]) => s.id + (list ? '' : '…')), inMarked.map(k => keyOfArea(k.layer, k.feature)),
       !!lit, m.points.map(s => m.chosen[s.id] ?? null), m.find, m.cluster, m.bound && keyOfArea(m.bound.layer, m.bound.feature)]);
     if (key === m.pointsKey && (!zoomed || zoom === m.pointsZoom)) return;

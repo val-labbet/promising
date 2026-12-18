@@ -1109,11 +1109,12 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   display: none;
 }
 
-/* Room below the rows, so the last of them can be scrolled to the top too */
+/* Room below the rows, so the marked one can be scrolled to the top also when it is near the
+   end: as much as that takes (map.js sets it), and no more */
 .promising-map-aside::after {
   content: '';
   flex: none;
-  height: calc(100% - 3rem);
+  height: var(--promising-legend-room, 0px);
 }
 
 .promising-map-nomap .promising-map-aside::after {
@@ -1482,6 +1483,34 @@ path.promising-spot {
   box-shadow: var(--promising-legend-box-shadow);
 }
 
+/* A marked area of the last layer: its name and its point as two tabs in the white box. The
+   area marked: its name white and bold, the point plain; the point chosen: the point white
+   and bold, opening into the row about it below, the name plain */
+.promising-map-legend tr.promising-marked.promising-legend-end {
+  align-items: stretch;
+  background: var(--promising-legend-part);
+  font-weight: normal;
+  color: inherit;
+}
+
+.promising-map-legend tr.promising-marked.promising-legend-end:not(.promising-legend-point-open) > th,
+.promising-map-legend tr.promising-marked.promising-legend-point-open > td {
+  background: var(--promising-legend-marked);
+  color: var(--promising-legend-marked-text);
+}
+
+.promising-map-legend tr.promising-marked.promising-legend-end:not(.promising-legend-point-open) > th {
+  font-weight: 700;
+}
+
+.promising-map-legend tr.promising-marked.promising-legend-point-open > th {
+  cursor: pointer;
+}
+
+.promising-map-legend tr.promising-marked.promising-legend-point-open > th:hover {
+  background: color-mix(in srgb, var(--promising-legend-marked) 50%, var(--promising-legend-part));
+}
+
 /* Marked anew: its parts unfold, a little at a time (only opacity and transform: no lag) */
 .promising-legend-opening > tr:not(:first-child) {
   --promising-unfold-after: 0s;
@@ -1543,17 +1572,29 @@ path.promising-spot {
   color: var(--promising-legend-number);
 }
 
-/* The last layer: its points in the second column */
+/* The last layer: its points in the second column, each one's button filling its share of
+   the cell, so a click anywhere in it goes to the point, not into the row */
 .promising-map-legend tr.promising-legend-end {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.promising-map-legend tr.promising-legend-end > th {
+  display: flex;
+  align-items: center;
 }
 
 .promising-map-legend tr.promising-legend-end td {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.15rem;
+  align-items: stretch;
+  padding: 0;
   text-align: left;
+}
+
+.promising-map-legend tr.promising-legend-end td > .promising-legend-point {
+  flex: 1 1 auto;
+  padding: var(--promising-legend-padding);
 }
 
 .promising-legend-name {
