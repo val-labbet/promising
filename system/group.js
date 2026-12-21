@@ -68,6 +68,8 @@ Promising.builtins ||= {};
   const promises = {};
 
   P.json = file => {
+    // What is there already (also a list made here, not fetched: the map's groups of a field)
+    if (!promises[file] && P.json.loaded[file]) promises[file] = Promise.resolve(P.json.loaded[file]);
     promises[file] ||= H.request(P.site + P.data_file(file), { as: 'json' })
       .then(async list => { await P.lag?.('fresh'); return list; })
       .catch(error => {

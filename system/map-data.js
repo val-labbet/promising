@@ -170,6 +170,13 @@ Promising.builtins ||= {};
     return v;
   }
 
+  // What the map shows of an area in a map: its outline's box, or, a layer made from fields with
+  // no outline, the box around its points (null when none has a place)
+  const extent = (m, layer, f) => {
+    if (f.geometry) return view(f);
+    const located = placesIn(m, layer, f).filter(p => p.located);
+    return located.length ? union(located.map(p => around(p, 0.02))) : null;
+  };
   const union = list => list.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], [90, 180, -90, -180]);
   const bounds = b => [[b[0], b[1]], [b[2], b[3]]];
   const around = (p, d = AROUND) => [p.lat - d, p.lon - d * 2, p.lat + d, p.lon + d * 2];
@@ -259,7 +266,42 @@ Promising.builtins ||= {};
     return found;
   }
 
-  // A point source's places by the area of a layer they are in, by its areas:, worked out once
+  // Layers made from the fields of a point source (- by: LAND): an area for each value, with
+  // no outline; its points are those with that value, and the map shows the box around them.
+  // A level deeper (- by: VÄRLDSDEL, LAND), each value within the one above it: the id is the
+  // values joined by /, and an area has the ids of those above it under their key (@LAND).
+  const groupsMade = new WeakMap();
+  function groups (source, list, fields, titles = [])
+  {
+    let made = groupsMade.get(list);
+    const signature = fields.join();
+    if (made?.signature === signature) return made.layers;
+    const layers = fields.map((field, i) => ({
+      id: field, title: titles[i] ?? field, key: '@' + field, name: field, area: true,
+      file: `@groups/${source.id}/${field}`, source: source.id, fields: fields.slice(0, i + 1),
+    }));
+    for (const layer of layers) {
+      const features = new Map();
+      for (const item of list) {
+        const id = groupOf(layer, item);
+        if (id === null || features.has(id)) continue;
+        const properties = { [layer.name]: String(item[layer.name]) };
+        for (const up of layers.slice(0, layers.indexOf(layer) + 1)) properties[up.key] = groupOf(up, item);
+        features.set(id, { type: 'Feature', id, properties, geometry: null });
+      }
+      P.json.loaded[layer.file] = { type: 'FeatureCollection', features: [...features.values()] };
+    }
+    groupsMade.set(list, { signature, layers });
+    return layers;
+  }
+  // The group of a layer made from fields an item is in: its values joined, or none when one is empty
+  const groupOf = (layer, item) => {
+    const values = layer.fields.map(f => item[f]);
+    return values.every(set) ? values.map(String).join('/') : null;
+  };
+
+  // A point source's places by the area of a layer they are in, by its areas: (or the fields
+  // of a layer made from them), worked out once
   const indexes = new WeakMap();
 
   function indexOf (source, list, layer)
@@ -270,7 +312,7 @@ Promising.builtins ||= {};
     if (index) return index;
     index = new Map();
     for (const place of places(source, list)) {
-      const id = areaOf(source, place.item, layer);
+      const id = layer.fields ? groupOf(layer, place.item) : areaOf(source, place.item, layer);
       if (id === null) continue;
       if (!index.has(id)) index.set(id, []);
       index.get(id).push(place);
@@ -376,6 +418,8 @@ Promising.builtins ||= {};
   function areaIn (m, place, layer)
   {
     const s = place.source;
+    // A layer made from fields: those of its own source, not of another
+    if (layer.fields) return layer.source === s.id ? groupOf(layer, place.item) : null;
     const named = areasOf(s);
     if (!Object.keys(named).length) return undefined;
     if (named[layer.id]?.length) return areaOf(s, place.item, layer);
@@ -419,7 +463,8 @@ Promising.builtins ||= {};
     if (found) return found;
     found = [];
     for (const [s, list, raw] of shownPlaces(m)) {
-      if (areasOf(s)[layer.id]?.length) found.push(...(indexOf(s, raw, layer).get(String(f.id)) || []));
+      if (layer.fields) { if (layer.source === s.id) found.push(...(indexOf(s, raw, layer).get(String(f.id)) || [])); }
+      else if (areasOf(s)[layer.id]?.length) found.push(...(indexOf(s, raw, layer).get(String(f.id)) || []));
       else if (!Object.keys(areasOf(s)).length) { for (const place of list) if (inside(f, place.lat, place.lon)) found.push(place); }
       else {
         // Worked out once for the whole list, until more files have come
@@ -611,7 +656,7 @@ Promising.builtins ||= {};
   const isChosen = (m, place) => String(m.chosen[place.source.id] ?? '') === place.key;
 
   Object.assign(K, {
-    AROUND, words, number, fill, fieldsIn, fillable, byName, nameOf, lower, set, no, sorted,
+    AROUND, groups, groupOf, extent, words, number, fill, fieldsIn, fillable, byName, nameOf, lower, set, no, sorted,
     keyOfArea, keyOfPoint, css, cssNumber, neighbours, colouring, keyOf, areasOf, areaOf,
     polygonsOf, box, view, union, bounds, around, inside, belongs, redraw, loaded, matches, below,
     stepsOf, places, indexOf, walk, locate, partsOf, shownPlaces, areaIn, featureOf, placesIn,

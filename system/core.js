@@ -734,7 +734,15 @@ window.Promising ||= {};
     const m = P.model;
     const scroll = window.scrollY;
     const layout = P.components.layout ? [{ layout: [] }] : [{ page: [] }];
-    const drawn = P.render.watch(() => P.render.nodes(layout, m));
+    // While the page itself is drawn (not another drawing of it, e.g. the panel's for each test
+    // person): a builtin that keeps its element from one draw to the next, the map, gives it only then
+    P.drawing = true;
+    let drawn;
+    try {
+      drawn = P.render.watch(() => P.render.nodes(layout, m));
+    } finally {
+      P.drawing = false;
+    }
     // An element that is drawn again (a map's search field) keeps the focus, and where one types
     const active = document.activeElement;
     const typing = active && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;

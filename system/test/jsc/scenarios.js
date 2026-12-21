@@ -140,8 +140,9 @@ var app = boot();
   });
 
   scenario('utlandsmyndigheter: a country, and a myndighet that tells about itself', async () => {
-    await go('utlandsmyndigheter', ['asked.plats', { länder: 'DNK' }]);
+    await go('utlandsmyndigheter', ['asked.plats', { LAND: 'Danmark' }]);
     eq(nameOf(groupRows()[0]), 'Danmark');
+    eq(groupRows().filter(r => has(r, 'promising-map-legend-item')).length, 16, 'its myndigheter');
     button('Nuuk').click();
     await wait(1000);
     ok(groupRows().some(r => has(r, 'promising-map-legend-info') && r.textContent.includes('Solbakken')), 'Nuuk\'s address');
@@ -210,10 +211,54 @@ var app = boot();
     await wait(1200);
     eq(P.model.asked.karta.kommuner, '1082');
     ok(theMap().targets.length >= 18, 'its vallokaler can be clicked');
+    // Over an area, Leaflet tells the area of the click, not the map: the area hands it on
     const t = theMap().targets.find(x => x.places[0].name === 'Björkhalla dagcentral');
-    theMap().leaflet.fire('click', { containerPoint: theMap().leaflet.latLngToContainerPoint([t.lat, t.lon]) });
+    const at = theMap().leaflet.latLngToContainerPoint([t.lat, t.lon]);
+    theMap().paths.get('valdistrikt:10820512').layers[0].fire('click', { containerPoint: at, originalEvent: {} });
     await wait(1200);
-    eq(P.model.asked.karta.vallokaler, '10/82/0512');
+    eq(P.model.asked.karta.vallokaler, '10/82/0512', 'clicked over its valdistrikt:');
+    // Over the marked valdistrikt's own inside, the same
+    P.set('asked.karta', { län: '10', kommuner: '1082', valdistrikt: '10820512' });
+    await wait(900);
+    const there = theMap().leaflet.latLngToContainerPoint([t.lat, t.lon]);
+    theMap().drawn.inside.eachLayer(g => g.eachLayer(path => path.fire('click', { containerPoint: there, originalEvent: {} })));
+    await wait(1200);
+    eq(P.model.asked.karta.vallokaler, '10/82/0512', 'clicked over the marked valdistrikt:');
+    P.set('asked.visa', 'tabell,sök');
+  });
+
+  scenario('the map, grouped by a field: a country is the box around its myndigheter', async () => {
+    await go('utlandsmyndigheter', ['asked.plats', { LAND: 'Danmark' }], { 'asked.visa': 'tabell,karta,sök' });
+    await wait(600);
+    const map = P.map.maps.utlandsmyndigheter;
+    const [s, w, n, e] = map.target;
+    ok(s <= 55.7 && n >= 64.1 && w <= -51.7 && e >= 12.5, 'from Köpenhamn to Nuuk: ' + map.target.map(x => x.toFixed(1)));
+    eq(find(map.leaflet.svg, x => x.tagName === 'PATH' && (has(x, 'promising-part') || has(x, 'promising-marked'))).length, 0, 'no outlines');
+    P.set('asked.visa', 'tabell,sök');
+  });
+
+  scenario('back from a vallokal to its valdistrikt, by the legend or the map', async () => {
+    await go('vallokaler', ['asked.karta', { län: '10', kommuner: '1082' }], { 'asked.visa': 'tabell,karta,sök' });
+    const lokal = () => button('Björkhalla dagcentral');
+    const back = () => find(rows().find(r => r.getAttribute('aria-current')), n => n.tagName === 'BUTTON' && has(n, 'promising-map-legend-name'))[0];
+    for (const [how, out] of [['legend', () => back().click()], ['map', () => theMap().drawn.inside.eachLayer(g => g.eachLayer(p => p.fire('click', { containerPoint: { x: -9999, y: -9999 }, originalEvent: {} })))]]) {
+      lokal().click();
+      await wait(1200);
+      eq(P.model.asked.karta.vallokaler, '10/82/0512', 'the vallokal chosen:');
+      out();
+      await wait(1200);
+      eq(P.model.asked.karta.vallokaler, undefined, `back by the ${how}:`);
+      eq(P.model.asked.karta.valdistrikt, '10820512', `its valdistrikt marked, by the ${how}:`);
+    }
+    P.set('asked.visa', 'tabell,sök');
+  });
+
+  scenario('the map stays on the page when the page is drawn elsewhere too (the panel, for each test person)', async () => {
+    await go('vallokaler', ['asked.karta', { län: '10' }], { 'asked.visa': 'tabell,karta,sök' });
+    const el = theMap().el;
+    ok(el.isConnected, 'on the page');
+    H.el('div', P.draw_page(P.model.asked.page, P.derived({ user: '2' })));
+    ok(el.isConnected, 'still on the page');
     P.set('asked.visa', 'tabell,sök');
   });
 

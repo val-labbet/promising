@@ -11,6 +11,10 @@ meta/data.yaml (docs/data.md, docs/map.md).
     - layers: rike, län, kommuner, valdistrikt
                                   sources with area: true, the outermost first
     - points: vallokaler          sources with point:, the layer at the bottom
+    - by: LAND                    instead of layers: an area for each value of the fields of
+                                  the first point source (no outline; the map shows the box
+                                  around its points), a level for each field
+    - by-title: Länder            what each such level is called
     - all: Hela landet            the name of the top, in the legend and the trail (All)
 
   What is seen
@@ -102,10 +106,10 @@ Promising.builtins ||= {};
   const K = P.map ||= {};
 
   const {
-    words, fill, nameOf, set, no, keyOfArea, keyOfPoint, css, cssNumber, view, union, bounds,
-    around, inside, belongs, loaded, stepsOf, places, shownPlaces, seen, pointHit, hits,
-    understand, busy, choose, pick, go, term, hitList, rows, row, toTop, point, link, keys, step,
-    elementOf, hover, reveal
+    groups, extent, words, fill, nameOf, set, no, keyOfArea, keyOfPoint, css, cssNumber, view,
+    union, bounds, around, inside, belongs, loaded, stepsOf, places, shownPlaces, seen, pointHit,
+    hits, understand, busy, choose, pick, go, term, hitList, rows, row, toTop, point, link, keys,
+    step, elementOf, hover, reveal
   } = K;
 
   const maps = {};
@@ -220,8 +224,14 @@ Promising.builtins ||= {};
     // How far the legend is scrolled, before the page is drawn again: taken off the page and put
     // back (full screen, any change), an element is scrolled to its top
     if (m.el.isConnected) m.sideScroll = m.side.scrollTop;
-    m.allLayers = words(vars.layers).map(P.source).filter(s => s?.area && s.file);
     m.points = words(vars.points).map(P.source).filter(s => s?.point && s.file);
+    // The layers: sources with outlines, or made from the fields of the first point source
+    // (- by: LAND), once its list has come
+    m.by = words(vars.by);
+    if (m.by.length && m.points.length) {
+      const list = loaded(m.points[0].file);
+      m.allLayers = Array.isArray(list) ? groups(m.points[0], list, m.by, words(vars['by-title'])) : [];
+    } else m.allLayers = words(vars.layers).map(P.source).filter(s => s?.area && s.file);
     // Switched on and off: the layers gone into, those drawn as borders on top, the points shown
     m.switchAt = set(vars.switch) ? String(vars.switch) : null;
     m.fixed = new Set(words(vars.fixed));
@@ -287,7 +297,9 @@ Promising.builtins ||= {};
 
     if (!m.layers.length) {
       m.where = null;
-      m.info.textContent = 'No layers: name sources with area: true in data.yaml, - layers: län, kommuner';
+      H.mount(m.table);
+      // The points on their way, to make the layers of by: from them
+      m.info.textContent = m.by.length ? 'Loading…' : 'No layers: name sources with area: true in data.yaml, - layers: län, kommuner';
       return;
     }
     // The points, for the legend too when there is no map
@@ -436,7 +448,8 @@ Promising.builtins ||= {};
     map.on('moveend', () => keepWorld(m));
     // Where the map is, to be there again when one comes back to the page
     map.on('moveend', () => { if (m.el.isConnected && m.frame.clientWidth) m.view = { center: map.getCenter(), zoom: map.getZoom() }; });
-    // The points under the areas: a click near one goes to it, pointing at one names it
+    // The points under the areas: a click near one goes to it (where there is no area; over one,
+    // the area hands the click on), pointing at one names it
     map.on('click', event => { const t = near(m, event.containerPoint); if (t) act(m, t); });
     map.on('pointermove', event => pointAt(m, near(m, event.containerPoint)));
     m.frame.addEventListener('pointerleave', () => pointAt(m, null));
@@ -467,7 +480,12 @@ Promising.builtins ||= {};
   const beside = m => m.side.hidden || !m.showLegend ? 0 : m.side.offsetLeft + m.side.offsetWidth;
   const space = m => [beside(m), m.frame.clientWidth, m.frame.clientHeight];
   const room = m => space(m).join();
-  const padding = m => ({ paddingTopLeft: [beside(m) + 16, 16], paddingBottomRight: [16, 16], maxZoom: 17 });
+  // The room left around what the map goes to, inside the frame and beside the legend
+  // (--promising-map-padding), so its edge and its points are not at the edge of the map
+  const padding = m => {
+    const pad = cssNumber(m, '--promising-map-padding', 48);
+    return { paddingTopLeft: [beside(m) + pad, pad], paddingBottomRight: [pad, pad], maxZoom: 17 };
+  };
 
   // Moved freely, also past the edge of the world, but the world always under the middle of
   // the room beside the legend, so it cannot be lost
@@ -547,6 +565,8 @@ Promising.builtins ||= {};
   // look is in the css, by their classes, the same as the rows of the legend
   function areas (m, list, pane, state)
   {
+    // Areas with no outline (made from fields: by:) are not drawn, only their points
+    list = list.filter(([f]) => f.geometry);
     if (!list.length) return null;
     const layerOf = new Map(list.map(([f, layer]) => [f, layer]));
     const wayOf = new Map(list.map(([f, , way]) => [f, way]));
@@ -557,9 +577,11 @@ Promising.builtins ||= {};
         const layer = layerOf.get(f);
         const key = keep(m, keyOfArea(layer, f), layer, f, path, wayOf.get(f));
         path.bindTooltip(H.el('span', nameOf(layer, f)), { sticky: true });
-        // A point under it is clicked instead (the map's click goes to it)
+        // A point under it is clicked instead: Leaflet tells the map of a click only when no
+        // area under it listens, so the area hands it on
         path.on('click', event => {
-          if (near(m, event.containerPoint)) return;
+          const t = near(m, event.containerPoint);
+          if (t) return act(m, t);
           m.scroll = true;
           choose(m, layer, f, event.originalEvent);
         });
@@ -718,7 +740,7 @@ Promising.builtins ||= {};
       const pairs = [];
       const row = trail.filter((t, i) => !t.auto && i > m.top).at(-1);
       const insides = [];
-      for (const k of m.marked) {
+      for (const k of m.marked.filter(k => k.feature.geometry)) {
         const key = row && !k.whole ? keyOfArea(row.picked.length > 1 ? k.layer : row.layer, row.picked.length > 1 ? k.feature : row.feature)
           : m.top >= 0 ? keyOfArea(trail[m.top].layer, trail[m.top].feature) : 'top';
         const halo = new L.GeoJSON(k.feature, { pane: 'promising-mine', interactive: false, style: { className: 'promising-halo', fill: false } });
@@ -734,7 +756,8 @@ Promising.builtins ||= {};
           onEachFeature: (f, path) => {
             path.bindTooltip(H.el('span', nameOf(k.layer, f)), { sticky: true });
             path.on('click', event => {
-              if (near(m, event.containerPoint)) return;
+              const t = near(m, event.containerPoint);
+              if (t) return act(m, t);
               m.scroll = true;
               if (m.points.some(s => set(m.chosen[s.id])) || m.marked.length > 1) choose(m, k.layer, f, event.originalEvent);
               else again(m);
@@ -755,7 +778,10 @@ Promising.builtins ||= {};
     // The last area with its points; a point clicked, close.
     const place = JSON.stringify([trail.map(t => [t.layer.id, t.picked.map(f => f.id)]), m.points.map(s => m.chosen[s.id] ?? null)]);
     if (place !== m.place) {
-      let target = m.marked.length ? union(m.marked.map(k => view(k.feature))) : m.parts.length ? union(m.parts.map(p => view(p.feature))) : null;
+      // The box of what is marked, or of its parts at the top: outlines', or the points' of areas
+      // with none
+      const boxes = (m.marked.length ? m.marked.map(k => extent(m, k.layer, k.feature)) : m.parts.map(p => extent(m, p.layer, p.feature))).filter(Boolean);
+      let target = boxes.length ? union(boxes) : null;
       if (lit) {
         const mine = shownPlaces(m).flatMap(([, list]) => list.filter(p => p.located && belongs(m, p, lit.layer, lit.feature)));
         if (mine.length) target = union([target, ...mine.map(p => around(p, 0.0005))]);
@@ -930,6 +956,9 @@ Promising.builtins ||= {};
   }
 
   P.builtins.map = (vars, model) => {
+    // Another drawing of the page than its own (the panel draws it for each test person, to
+    // compare): a stand-in, so the map's one element stays on the page, as it was
+    if (!P.drawing) return H.el('div', { class: 'promising-map promising-map-elsewhere' });
     const id = String(vars.id || 'map');
     const m = maps[id] ||= create(id);
     update(m, vars, model);

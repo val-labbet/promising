@@ -179,4 +179,37 @@ They use small made-up layers, not the site's files, so what is right is known:
     ok(colours.get(row[0]) !== colours.get(row[1]) && colours.get(row[1]) !== colours.get(row[2]));
   });
 
+  group('Map: grouped by fields', 'With - by: LAND, the layers are made from the points\' own fields: an area for each value, with no outline; the map shows the box around its points.');
+
+  test('groups: an area for each value, a level for each field', 'Under Europa, Sverige and Norge; the ids of a deeper level are the values joined, so Paris in two countries are two.', () => {
+    const source = { id: 'm', key: 'ID', name: 'NAMN', point: 'LAT, LON' };
+    const list = [
+      { ID: '1', NAMN: 'Oslo', DEL: 'Europa', LAND: 'Norge', LAT: 59.9, LON: 10.7 },
+      { ID: '2', NAMN: 'Bergen', DEL: 'Europa', LAND: 'Norge', LAT: 60.4, LON: 5.3 },
+      { ID: '3', NAMN: 'Stockholm', DEL: 'Europa', LAND: 'Sverige', LAT: 59.3, LON: 18.1 },
+      { ID: '4', NAMN: 'Ottawa', DEL: 'Amerika', LAND: 'Kanada', LAT: 45.4, LON: -75.7 },
+      { ID: '5', NAMN: 'Ingenstans', DEL: '', LAND: 'Okänt', LAT: '', LON: '' },
+    ];
+    const keep = P.sources;
+    P.sources = { m: source };
+    try {
+      const [del, land] = M().groups(source, list, ['DEL', 'LAND'], ['Världsdelar', 'Länder']);
+      eq(del.title + ' ' + land.title, 'Världsdelar Länder');
+      eq(ids(P.json.loaded[del.file].features), 'Europa Amerika', 'no group of an empty value');
+      const europa = P.json.loaded[del.file].features[0];
+      eq(ids(M().below(P.json.loaded[land.file], [{ layer: del, feature: europa }])), 'Europa/Norge Europa/Sverige');
+      const m = { layers: [del, land], allLayers: [del, land], points: [source], hidden: {}, within: new Map(), asked: new Set(), find: '' };
+      P.json.loaded['t/m.json'] = list;
+      source.file = 't/m.json';
+      const norge = P.json.loaded[land.file].features.find(f => f.id === 'Europa/Norge');
+      eq(M().placesIn(m, land, norge).map(p => p.name).join(', '), 'Oslo, Bergen');
+      const [s, w, n, e] = M().extent(m, land, norge);
+      ok(s < 59.9 && n > 60.4 && w < 5.3 && e > 10.7, 'the box around Oslo and Bergen');
+      eq(norge.geometry, null, 'no outline');
+    } finally {
+      P.sources = keep;
+      delete P.json.loaded['t/m.json'];
+    }
+  });
+
 })();

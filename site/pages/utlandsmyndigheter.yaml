@@ -1,5 +1,5 @@
 - p:
-  - text: Ambassader och konsulat där man kan rösta från utlandet, per land. Platserna är ungefärliga, efter orten. Håll in skift för att markera flera.
+  - text: Ambassader och konsulat där man kan rösta från utlandet, per land. Platserna är ungefärliga, efter orten. Ett land på kartan är rutan runt dess myndigheter. Håll in skift för att markera flera.
 - filter:
   - name: visa
   - to: asked.visa
@@ -7,7 +7,8 @@
 - map:
   - id: utlandsmyndigheter
   - at: asked.plats
-  - layers: länder
+  - by: LAND
+  - by-title: Länder
   - points: utlandsmyndigheter
   - point-rows: true
   - cluster: false

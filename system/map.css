@@ -72,6 +72,9 @@ it was written, so a later rule still wins.
 
   --promising-hover-time: 0.12s;
 
+  /* The room left around what the map goes to (pixels), beside the legend */
+  --promising-map-padding: 48;
+
   /* The search field */
   --promising-search-edge: #b9bec6;
   --promising-search-radius: 6px;

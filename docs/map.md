@@ -33,6 +33,7 @@ It is the same on any page: the parameters say what it shows, and nothing else i
 |---|---|
 | `layers` | sources with `area: true`, the outermost first. One with a single area (`rike`) is the whole, marked from the start |
 | `points` | sources with `point:`, the layer at the bottom: always shown, each can be switched off under the map |
+| `by`, `by-title` | instead of `layers`: an area for each value of a field of the first point source (`by: LAND`), with no outline: the map goes to the box around its points. Several fields, a level each (`by: VÄRLDSDEL, LAND`), each value within the one above it. `by-title` names the levels (`Länder`) |
 | `cluster` | `false`: points close to each other lie on each other; without it they become one, with how many they are |
 | `point-rows` | `true`: in the legend, the points of a marked area of the last layer are rows of their own, a level below it, and a point chosen is marked instead of its area, in the white box, telling about itself right below its name, and glides to the top (röstningslokaler in a kommun); without it they are in the area's row, as a tab beside its name (a vallokal beside its valdistrikt) |
 | `switch`, `at-first`, `fixed` | the layers and points can be switched on and off under the map, kept where `switch` says (`asked.lager`, comma separated); `at-first` those on at first, `fixed` those always on. See below |
@@ -177,7 +178,7 @@ The map can start where the filter says, and the search with the filter's text, 
 
 The map layers in `site/data/geo/` are made by `../valgeografi` from the valdistrikt of the whole country: rike, län, regioner, riksdagsvalkretsar, kommuner, regionvalkretsar, kommunvalkretsar and valdistrikt per kommun. The areas reach out over the water, as the valdistrikt do, so they are drawn half see-through over the background.
 
-`geo/länder.geojson` has the 160 countries where there is a utlandsmyndighet, from [Natural Earth](https://www.naturalearthdata.com) 1:50m (public domain), with `ISO` (ISO 3166 alpha-3), `Land` (its Swedish name) and `Världsdel`. Natural Earth draws who holds an area; Crimea is moved from Russia to Ukraine, where it belongs, and joined with the mainland. The utlandsmyndigheter in `utlmynd.json` have `ISO`, `LATITUD` and `LONGITUD`: approximate, where OpenStreetMap's geocoder (Nominatim) finds the town of the name within the country, and four by hand (Nuuk, Água de Pau, Doha, Los Cristianos).
+The utlandsmyndigheter in `utlmynd.json` have `LATITUD` and `LONGITUD`: approximate, where OpenStreetMap's geocoder (Nominatim) finds the town of the name within the country, and four by hand (Nuuk, Água de Pau, Doha, Los Cristianos). Their map has no outlines: it groups them by their `LAND` (`by:`, below).
 
 ## The background
 

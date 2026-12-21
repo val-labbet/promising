@@ -467,14 +467,14 @@ Promising.builtins ||= {};
     for (const l of m.paths.get(key)?.layers || []) elementOf(l)?.classList.toggle('promising-hover', on);
   }
 
-  // A point pointed at in the legend: a ring around it on the map
+  // A point pointed at in the legend: a ring around it on the map, on top of everything
   function spot (m, place, on)
   {
     m.rows.get(keyOfPoint(place))?.classList.toggle('promising-hover', on);
     m.spot?.remove();
     m.spot = null;
     if (on && m.leaflet && m.showMap && place.located) {
-      m.spot = new L.CircleMarker([place.lat, place.lon], { pane: 'promising-points', radius: 11, interactive: false,
+      m.spot = new L.CircleMarker([place.lat, place.lon], { pane: 'promising-top', radius: 11, interactive: false,
         className: 'promising-spot' }).addTo(m.leaflet);
     }
   }
