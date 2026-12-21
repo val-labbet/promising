@@ -1,0 +1,230 @@
+/*
+
+The map and its legend on the site's own data, one scenario after another, in jsc (not in a
+browser: nothing is drawn by Leaflet, laid out or scrolled). Run from the promising folder:
+
+  jsc system/test/jsc/scenarios.js
+
+Each scenario goes to a page, marks, clicks or types, and looks at the legend's rows, and,
+with the map shown, at the svg paths the map's layers make (Leaflet as little as it is used,
+from leaflet.js: positions are worked out, nothing is drawn).
+
+*/
+
+load('system/test/jsc/dom.js');
+// Leaflet, as little as the map uses (system/test/jsc/leaflet.js): its code runs, nothing is drawn
+load('system/test/jsc/leaflet.js');
+location.search = '?page=vallokaler&structure=lokaler&dim=V';
+var app = boot();
+
+(async () => {
+  const P = Promising;
+  let passed = 0, failed = 0;
+  const scenarios = [];
+  const scenario = (name, fn) => scenarios.push({ name, fn });
+  const eq = (a, b, what = '') => { if (a !== b) throw new Error(`${what} expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); };
+  const ok = (v, what = 'not true') => { if (!v) throw new Error(what); };
+
+  // Waiting for what is on its way (files), and the page drawn again
+  const wait = async (ms = 600) => { await sleep(ms); };
+  const classes = el => (el.getAttribute('class') || '').split(/\s+/);
+  const has = (el, c) => classes(el).includes(c);
+  const legend = id => find(app, n => n.tagName === 'TABLE' && has(n, 'promising-map-legend'))[0];
+  const rows = () => find(legend(), n => n.tagName === 'TR');
+  const group = () => find(legend(), n => n.tagName === 'TBODY' && has(n, 'promising-map-legend-group'))[0];
+  const groupRows = () => find(group(), n => n.tagName === 'TR');
+  const nameOf = tr => find(tr, n => n.tagName === 'TH')[0]?.textContent ?? '';
+  const cellOf = tr => find(tr, n => n.tagName === 'TD')[0]?.textContent ?? '';
+  const row = text => rows().find(r => nameOf(r).startsWith(text) || r.textContent.startsWith(text));
+  const button = text => find(legend(), n => n.tagName === 'BUTTON' && has(n, 'promising-map-legend-point') && n.textContent.includes(text))[0];
+  const go = async (page, karta = null, extra = {}) => {
+    await P.router.go(page);
+    await wait(300);
+    for (const [k, v] of Object.entries(extra)) P.set(k, v);
+    if (karta) P.set(karta[0], karta[1]);
+    await wait(900);
+  };
+  const type = async text => {
+    const input = find(app, n => n.tagName === 'INPUT' && has(n, 'promising-map-search'))[0];
+    input.value = text;
+    input.dispatchEvent({ type: 'input', target: input });
+    await wait(400);
+  };
+
+  for (let i = 0; i < 300 && !P.model?.asked?.page; i++) await sleep(10);
+  await wait(1200);
+
+  scenario('vallokaler: the whole marked, the län its parts', async () => {
+    await go('vallokaler', ['asked.karta', {}]);
+    const top = groupRows()[0];
+    ok(has(top, 'promising-marked'), 'the top is marked');
+    eq(nameOf(top), 'Hela landet');
+    eq(cellOf(top), '6264', 'vallokaler in all');
+    eq(groupRows().filter(r => has(r, 'promising-part')).length, 21, 'län');
+  });
+
+  scenario('vallokaler: Karlshamn, its valdistrikt with their vallokal', async () => {
+    await go('vallokaler', ['asked.karta', { län: '10', kommuner: '1082' }]);
+    eq(nameOf(groupRows()[0]), 'Karlshamn');
+    const horsaryd = row('Horsaryd');
+    ok(horsaryd && cellOf(horsaryd).includes('Björkhalla dagcentral'), 'Horsaryd has Björkhalla dagcentral');
+  });
+
+  scenario('vallokaler: a vallokal clicked tells about itself, beside its valdistrikt as a tab', async () => {
+    button('Björkhalla dagcentral').click();
+    await wait(1000);
+    eq(P.model.asked.karta.vallokaler, '10/82/0512');
+    ok(has(groupRows()[0], 'promising-map-legend-point-open'), 'the valdistrikt row has the vallokal open');
+    ok(groupRows().some(r => has(r, 'promising-map-legend-info') && r.textContent.includes('Lärkvägen 96 A')), 'its address');
+  });
+
+  scenario('vallokaler: Sorsele, one valdistrikt, and the vallokaler of 2022 in none of it', async () => {
+    await go('vallokaler', ['asked.karta', { län: '24', kommuner: '2422' }]);
+    const g = groupRows();
+    eq(nameOf(g[0]), 'Sorsele');
+    ok(has(g[1], 'promising-part'), 'its one valdistrikt as a part');
+    eq(g.filter(r => has(r, 'promising-map-legend-points')).map(cellOf).join(', '), 'Sorsele Bibliotek, Skolan, Gargnäs');
+  });
+
+  scenario('vallokaler: Tranås, a vallokal of no valdistrikt in the points\' column', async () => {
+    await go('vallokaler', ['asked.karta', { län: '06', kommuner: '0687' }]);
+    const last = groupRows().at(-1);
+    ok(has(last, 'promising-map-legend-points'), 'a row of its own');
+    eq(nameOf(last), '', 'no valdistrikt');
+    eq(cellOf(last), 'Linderås församlingsgård');
+  });
+
+  scenario('filter: undanstoppat, only the way in down to one\'s own level', async () => {
+    await go('vallokaler', ['asked.karta', { län: '06', kommuner: '0662' }],
+      { 'asked.filter': { ...P.model.asked.filter, län: '06', kommun: '0662', fokus: 'kommuner', utanför: 'spotlight' } });
+    eq(rows().slice(0, 3).map(nameOf).join(' › '), 'Hela landet › Jönköping › Gislaved');
+    row('Jönköping').click();
+    await wait(800);
+    ok(!row('Blekinge'), 'no other län');
+    ok(row('Värnamo'), 'Jönköping\'s kommuner');
+  });
+
+  scenario('filter: dolt, one\'s own area all there is', async () => {
+    P.set('asked.filter', { ...P.model.asked.filter, utanför: 'solo' });
+    await go('vallokaler', ['asked.karta', { län: '06', kommuner: '0662' }]);
+    const first = rows()[0];
+    eq(nameOf(first), 'Gislaved');
+    ok(has(first, 'promising-marked') && has(first, 'promising-home'), 'marked, and one\'s own');
+    P.set('asked.filter', { ...P.model.asked.filter, fokus: 'av', utanför: 'beacon' });
+  });
+
+  scenario('search: it holds where it began; what does not match grey, or behind a row', async () => {
+    await go('vallokaler', ['asked.karta', { län: '10' }], { 'asked.sök': '' });
+    await type('karl');
+    ok(find(row('Karlshamn'), n => n.tagName === 'MARK').length, 'what was typed marked');
+    ok(has(row('Olofström'), 'promising-miss'), 'Olofström grey');
+    row('Karlskrona').click();
+    await wait(900);
+    ok(row('Karlshamn'), 'Karlshamn stays beside Karlskrona');
+    P.set('asked.filter', { ...P.model.asked.filter, sökning: 'spotlight' });
+    await wait(600);
+    ok(rows().some(r => has(r, 'promising-map-legend-hidden') && /till som inte matchar/.test(r.textContent)), 'the others behind a row');
+    P.set('asked.filter', { ...P.model.asked.filter, sökning: 'beacon' });
+    await type('');
+  });
+
+  scenario('röstningslokaler: one per row; the one clicked marked, its kommun on the way in', async () => {
+    await go('röstningslokaler-översikt', ['asked.karta', { län: '10', kommuner: '1082' }]);
+    ok(groupRows().filter(r => has(r, 'promising-map-legend-item')).length >= 5, 'its röstningslokaler as rows');
+    button('Hällaryds skola').click();
+    await wait(1000);
+    const g = groupRows();
+    ok(has(g[0], 'promising-map-legend-item-open') && g[0].getAttribute('aria-current'), 'Hällaryds skola marked, in the box');
+    ok(has(g[1], 'promising-map-legend-info'), 'what is told about it right below');
+    ok(has(row('Karlshamn'), 'promising-path'), 'Karlshamn on the way in');
+  });
+
+  scenario('utlandsmyndigheter: a country, and a myndighet that tells about itself', async () => {
+    await go('utlandsmyndigheter', ['asked.plats', { länder: 'DNK' }]);
+    eq(nameOf(groupRows()[0]), 'Danmark');
+    button('Nuuk').click();
+    await wait(1000);
+    ok(groupRows().some(r => has(r, 'promising-map-legend-info') && r.textContent.includes('Solbakken')), 'Nuuk\'s address');
+  });
+
+  scenario('karta: layers across each other; the kommuner in both', async () => {
+    await go('karta', ['asked.karta', { län: '12', riksdagsvalkretsar: '12', regionvalkretsar: '1201' }],
+      { 'asked.lager': 'län,riksdagsvalkretsar,regioner,regionvalkretsar,kommuner,kommunvalkretsar,valdistrikt,vallokaler,röstningslokaler' });
+    await wait(600);
+    const g = groupRows();
+    eq(nameOf(g[0]), 'Nordvästkretsen');
+    eq(g.filter(r => has(r, 'promising-part')).map(nameOf).join(', '), 'Bjuv, Helsingborg, Höganäs');
+  });
+
+  scenario('karta: röstningslokaler have nothing to do with valdistrikt', async () => {
+    P.set('asked.karta', { län: '12', riksdagsvalkretsar: '11', kommuner: '1280' });
+    await wait(1500);
+    ok(groupRows().some(r => has(r, 'promising-map-legend-points') && cellOf(r) === 'Fabriken DV'), 'a röstningslokal below the valdistrikt');
+    ok(!find(group(), n => has(n, 'promising-part')).some(r => cellOf(r).includes('Fabriken DV')), 'in no valdistrikt\'s row');
+  });
+
+  scenario('the filter starts from the person logged in', async () => {
+    P.set('asked.user', '2');
+    await wait(300);
+    eq(P.model.asked.filter.län, '22');
+    eq(P.model.asked.filter.kommun, '2260');
+    P.set('asked.user', null);
+  });
+
+  scenario('a kommun clicked: its parts unfold when its file has come, and stay unfolding', async () => {
+    await go('vallokaler', ['asked.karta', { län: '05' }]);
+    let opening = false;
+    P.drawn(() => { const g = group(); if (g) opening = has(g, 'promising-map-legend-opening'); });
+    row('Kinda').click();
+    await wait(1500);
+    ok(opening, 'unfolding after the last draw');
+  });
+
+  // The map shown: its layers' paths, by class, in the svg of system/test/jsc/leaflet.js
+  const theMap = () => P.map.maps.map;
+  const paths = c => find(theMap().leaflet.svg, n => n.tagName === 'PATH' && has(n, c));
+
+  scenario('the map: the parts with their colours along the inside, the marked one outlined', async () => {
+    await go('vallokaler', ['asked.karta', { län: '10' }], { 'asked.visa': 'tabell,karta,sök' });
+    ok(theMap().leaflet, 'Leaflet started');
+    eq(paths('promising-part').length, 5, 'Blekinge\'s kommuner');
+    eq(paths('promising-band').length, 5, 'their colours');
+    ok(paths('promising-band').every(p => /^url\(#/.test(p.getAttribute('clip-path') || '')), 'each kept inside its kommun');
+    ok(paths('promising-marked').every(p => /^url\(#/.test(p.getAttribute('mask') || '')), 'the outline outside Blekinge');
+    eq(paths('promising-shaded').length, 20, 'the other län, shaded');
+  });
+
+  scenario('the map: an area pointed at lights up its row, and the other way', async () => {
+    const karlshamn = paths('promising-part').find(p => theMap().paths.get('kommuner:1082')?.layers.some(l => l.getElement() === p));
+    const path = theMap().paths.get('kommuner:1082').layers[0];
+    path.fire('pointerover');
+    ok(has(row('Karlshamn'), 'promising-hover'), 'the row lit up');
+    path.fire('pointerout');
+    row('Karlshamn').dispatchEvent({ type: 'mouseenter' });
+    ok(has(karlshamn, 'promising-hover'), 'the area lit up');
+    row('Karlshamn').dispatchEvent({ type: 'mouseleave' });
+  });
+
+  scenario('the map: clicking an area goes into it; a point clicked through the areas goes to it', async () => {
+    theMap().paths.get('kommuner:1082').layers[0].fire('click', { containerPoint: { x: -9999, y: -9999 }, originalEvent: {} });
+    await wait(1200);
+    eq(P.model.asked.karta.kommuner, '1082');
+    ok(theMap().targets.length >= 18, 'its vallokaler can be clicked');
+    const t = theMap().targets.find(x => x.places[0].name === 'Björkhalla dagcentral');
+    theMap().leaflet.fire('click', { containerPoint: theMap().leaflet.latLngToContainerPoint([t.lat, t.lon]) });
+    await wait(1200);
+    eq(P.model.asked.karta.vallokaler, '10/82/0512');
+    P.set('asked.visa', 'tabell,sök');
+  });
+
+  for (const s of scenarios) {
+    try {
+      await s.fn();
+      passed++;
+    } catch (e) {
+      failed++;
+      print('FAIL', s.name + ':', e.message);
+    }
+  }
+  print(`${passed} passed, ${failed} failed`);
+})().catch(e => print('ERROR', e, e.stack));

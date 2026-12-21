@@ -35,6 +35,7 @@ It is the same on any page: the parameters say what it shows, and nothing else i
 | `points` | sources with `point:`, the layer at the bottom: always shown, each can be switched off under the map |
 | `cluster` | `false`: points close to each other lie on each other; without it they become one, with how many they are |
 | `point-rows` | `true`: in the legend, the points of a marked area of the last layer are rows of their own, a level below it, and a point chosen is marked instead of its area, in the white box, telling about itself right below its name, and glides to the top (röstningslokaler in a kommun); without it they are in the area's row, as a tab beside its name (a vallokal beside its valdistrikt) |
+| `switch`, `at-first`, `fixed` | the layers and points can be switched on and off under the map, kept where `switch` says (`asked.lager`, comma separated); `at-first` those on at first, `fixed` those always on. See below |
 | `at` | where what is marked is kept: `{ län: '10', kommuner: '1080' }`; `ui.map.<id>` without it |
 | `all` | the name of the top: the legend's first row and the trail's first step (*All*) |
 | `legend` | `true`: the table of the areas, on the map at the left, scrolled on its own; see below |
@@ -45,8 +46,8 @@ It is the same on any page: the parameters say what it shows, and nothing else i
 | `item-page`, `item-param` | a point's page, linked from its row in the legend, with its key (`?valdistrikt=10/82/0512`) |
 | `item-info`, `item-link` | what the row of a point chosen tells: its fields, each with a label (`- ADRESS2: Adress`), and the text of the link to its page |
 | `home` | one's own area of each layer, where it is in the model: `- län: asked.filter.län`. Its rows have a ★ |
-| `home-if`, `home-until` | whether there is one's own area, as an `if:` says it; and down to which layer, where that is in the model (`home-until: asked.filter.fokus`: `län`, `kommuner`; another value, `av`, none) |
-| `around` | how much one sees around one's own area, where it is in the model: one path for the innermost of them (`asked.filter.utanför`), or one for each layer; see below |
+| `home-until` | down to which layer one's own areas go, where that is in the model (`asked.filter.fokus`: `län`, `kommuner`; another value, `av`: none) |
+| `around` | how much one sees around the innermost of one's own areas, where that is in the model (`asked.filter.utanför`); see below |
 | `legend-if`, `map-if`, `search-if` | whether the legend, the map and the field are shown, as an `if:` says it: `asked.visa in (karta)`. Shown without them |
 | `fullscreen` | a button for the browser's full screen: the map from edge to edge, the rest on top of it |
 | `height` | `60vh` without it; `fill`: down to the bottom of the window |
@@ -60,7 +61,7 @@ It is the same on any page: the parameters say what it shows, and nothing else i
 - **One is marked:** at first the whole (`all`). The marked area has a white outline on a dark one, outside its edge, a gap away (`--promising-mark-gap`), so the parts' colours along their edges are seen whole (the edge drawn twice as wide, and an svg `mask` hides the area and the gap), its parts (the areas of the next layer in it) are clear, each with a colour of its own along the inside of its edge, and the areas next to the way in are shaded, so one can go sideways. In a kommun one sees its valdistrikt, the other kommuner of its län and the other län, not their kommuner.
 - **Marking another:** clicking an area, on the map or in the legend, marks it. The map glides there. Clicking the marked area itself on the map shows it again; zoomed in on a point in it (a vallokal), it goes back to the area.
 - **Several:** with shift (or ctrl, cmd) held, clicking one more of the same level marks it too, and clicking a marked one lets it go: `karta.kommuner=1080,1082`. Each has its parts, and the map shows them all.
-- **Which areas are its parts:** a feature of the next layer whose property named by the marked layer's `key` has the marked area's id. A kommun lies in län `10` when its `Länskod` is `10`.
+- **Which areas are its parts:** the features of the next layer that have the code of at least one area on the way in, and of each they have, its id (see *Layers switched on and off*). A kommun lies in län `10` when its `Länskod` is `10`.
 - **One file per area:** a file named with `{…}` is filled from the marked area: `geo/valdistrikt/{Kommunkod}.geojson`.
 - **Levels passed over:** a layer the area is not divided into is passed over, and so is a level of one area: Gotland's län goes straight to its valdistrikt.
 - **The colours along the edges:** each part's edge is drawn twice as wide in its colour, and an svg `clipPath` that uses the part's own path keeps only what is inside it. Two parts side by side have each its colour on its side of the border. The colours are `--promising-band-colours` hues round the colour circle, and areas that border on each other (share corners) get hues far apart: the one with the most neighbours first, each the hue farthest from its neighbours'. The same in the legend.
@@ -84,6 +85,24 @@ It is the same on any page: the parameters say what it shows, and nothing else i
 
 With several, the deepest solo is the world, and a spotlight deeper in it is seen within it.
 
+## Layers switched on and off
+
+With `switch:`, each layer and point source has a switch under the map:
+
+```yaml
+- map:
+  - layers: rike, län, riksdagsvalkretsar, regioner, regionvalkretsar, kommuner, kommunvalkretsar, valdistrikt
+  - fixed: rike
+  - points: vallokaler, röstningslokaler, utlandsmyndigheter
+  - switch: asked.lager
+  - at-first: län, kommuner, kommunvalkretsar, valdistrikt, vallokaler
+```
+
+- **Gone into:** the layers on, in their order, one in the other. ../valgeografi gives every area the codes of all the others it holds or lies in (a list when there are several: Stockholms kommun is in six regionvalkretsar), so any of them can be gone into from any other. Deeper in, a layer shows what lies in all the areas gone into: under Skåne and the riksdagsvalkrets Skåne läns västra, the regionvalkrets Nordvästkretsen has the kommuner in both (Bjuv, Helsingborg, Höganäs), and its count is theirs.
+- **A file per area** (valdistrikt) needs the field it is named by (`{Kommunkod}`) from the area above it; where there is one kommun (a regionvalkrets in one kommun) it is there.
+- **Points:** a point source switched off is neither on the map nor in the legend.
+- **Which areas a point is in:** those its source's `areas:` names, and those these areas know: a vallokal's kommun has its riksdagsvalkrets and region, its valdistrikt its kommunvalkrets and regionvalkrets (the marked area's valdistrikt file is fetched for it). A source that names areas is in no other: the röstningslokaler (län, kommun) are in no valdistrikt, and are listed below them, as a vallokal of a valdistrikt there is no more. Only a source that names none is placed by the outline.
+
 ## The legend
 
 The table beside the map has a row for each area the map shows, the same way:
@@ -96,7 +115,7 @@ The table beside the map has a row for each area the map shows, the same way:
 - **A picture:** each row starts with a small square that looks like its area on the map: shaded, white, or with the part's colour along its edge.
 - **Tabs:** a marked area of the last layer has its name and its point as two tabs in the white box: the area marked, its name is white and bold; the point chosen, the point is, opening into the row about it below, and clicking the area's name goes back to the area alone.
 - **The last layer:** a row has its points, each a dot as on the map and its name. Clicking it goes to the point, as clicking it on the map does, and a row below tells about it (`item-info`) with a link to its page (`item-page`). A point in none of the parts (a vallokal of a valdistrikt there is no more) has a row of its own, after the parts, in the points' column with the area's empty.
-- **The same look:** a row and its area have the same classes, `promising-marked`, `promising-part`, `promising-shaded`, `promising-hover` and `promising-dim`, and the same colours. How everything looks is in css variables in one `:root` block of `promising.css`, in groups: the mark (`--promising-mark-…`, `--promising-halo-…`), the veil outside (`--promising-veil-…`), the parts and their colours (`--promising-edge-…`, `--promising-band-…`, hue, saturation and lightness), the points (`--promising-point-…`: colours, how much they show, how big as one zooms, `cell` for those that become one), and the legend (`--promising-legend-…`, `--promising-swatch-…`, `--promising-dot-…`, `--promising-home`). A site overrides them in its own css. The map reads those for the points and the parts' colours when it draws them, so a change shows at the next draw (a zoom, a click).
+- **The same look:** a row and its area have the same classes, `promising-marked`, `promising-part`, `promising-shaded`, `promising-hover` and `promising-dim`, and the same colours. How everything looks is in css variables in one `:root` block at the top of `system/map.css` (the map's own css), in groups: the mark (`--promising-mark-…`, `--promising-halo-…`), the veil outside (`--promising-veil-…`), the parts and their colours (`--promising-edge-…`, `--promising-band-…`, hue, saturation and lightness), the points (`--promising-point-…`: colours, how much they show, how big as one zooms, `cell` for those that become one), and the legend (`--promising-legend-…`, `--promising-swatch-…`, `--promising-dot-…`, `--promising-home`). A site overrides them in its own css. The map reads those for the points and the parts' colours when it draws them, so a change shows at the next draw (a zoom, a click).
 - **Pointing:** at a row lights up its area on the map, at an area its row; at a point in the legend, a ring around it on the map.
 - **Keys:** the marked row has the focus. Tab, or the arrows up and down, go from row to row, and the row with the focus is lit up on the map as when pointed at. Right (or Enter, space) marks it; left marks the one above it.
 - **Wider or narrower:** drag its right edge; double click for the default. The width is remembered in the browser.
@@ -163,3 +182,14 @@ The map layers in `site/data/geo/` are made by `../valgeografi` from the valdist
 ## The background
 
 The tiles are fetched by the browser from the server in `tiles`. The default is OpenStreetMap's own, which is fine for trying things out but asks heavy users to find another server (its tile usage policy). Others are given the same way, e.g. `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png`, a lighter one that lets coloured areas stand out.
+
+## The code
+
+| | |
+|---|---|
+| `system/map-data.js` | where one is and what is in what: the layers on the way in, the parts of an area, the areas a point is in, what is marked and its parts, marking |
+| `system/map-legend.js` | the legend: its rows, the search, the keys, how it scrolls to what is marked |
+| `system/map.js` | the builtin `- map:`, its parameters, Leaflet: the areas, the outline, the points, moving and zooming |
+| `system/map.css` | how it all looks, its variables at the top |
+
+They are loaded in that order and share what they have in `Promising.map`. The tests: `system/test/map-tests.js` (in the browser on the test page, and in `jsc system/test/jsc/run.js`), and `jsc system/test/jsc/scenarios.js`, the map and its legend on the site's own data, with as little of Leaflet as the map uses (`system/test/jsc/leaflet.js`), so its code runs though nothing is drawn.

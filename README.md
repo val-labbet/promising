@@ -20,7 +20,9 @@ ln -s ~/val-labbet/promising /Applications/MAMP/htdocs/promising
 ```
 
 - the site: http://localhost:8888/promising/site/
-- the tests: http://localhost:8888/promising/system/test/
+- the tests: http://localhost:8888/promising/system/test/ (the map's among them, `system/test/map-tests.js`)
+- the same tests without a browser, and the map and its legend on the site's own data, in JavaScriptCore, from this folder:
+  `jsc system/test/jsc/run.js` and `jsc system/test/jsc/scenarios.js` (`system/test/jsc/dom.js` is the least of a dom they need; nothing is drawn or laid out)
 
 The backend needs `private/config.json`, which is not in git: copy `private/config.example.json` and make a key (see [docs/backend.md](docs/backend.md)). Without it the site still works, but the console shows a 500 from `api.php`.
 

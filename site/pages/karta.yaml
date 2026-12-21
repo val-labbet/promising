@@ -1,11 +1,20 @@
 - p:
-  - text: Klicka på ett område för att gå in i det. Dra för att flytta kartan och scrolla för att zooma.
+  - text: Tänd och släck kartlagren under kartan. Lager som ligger i varandra går man in i, ett i taget; ett lager som inte ligger i det ovanför ritas som streckade gränser ovanpå. Släck till exempel län för att gå in via riksdagsvalkretsar eller regioner.
 - map:
   - at: asked.karta
-  - layers: län, kommuner, kommunvalkretsar, valdistrikt
-  - points: vallokaler
+  - layers: rike, län, riksdagsvalkretsar, regioner, regionvalkretsar, kommuner, kommunvalkretsar, valdistrikt
+  - fixed: rike
+  - points: vallokaler, röstningslokaler, utlandsmyndigheter
+  - switch: asked.lager
+  - at-first: län, kommuner, kommunvalkretsar, valdistrikt, vallokaler
   - cluster: false
-  - all: Sverige
+  - all: Hela landet
+  - legend: true
   - search: asked.sök
-  - placeholder: Sök område eller vallokal
+  - placeholder: Sök område eller plats
+  - search-min: 3
+  - search-hint: Skriv {n} tecken till, eller tryck Enter
+  - search-outside: asked.filter.sökning
+  - search-more: '{n} till som inte matchar'
   - fullscreen: true
+  - height: fill
