@@ -1062,10 +1062,23 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
 .promising-map-search {
   flex: 0 1 16rem;
   font: inherit;
-  padding: 0.25rem 0.5rem;
+  padding: 0.35rem 0.6rem;
+  /* The same field in every browser (Chrome on Windows draws a square one of its own) */
+  -webkit-appearance: none;
+  appearance: none;
+  border: 1px solid var(--promising-search-edge);
+  border-radius: var(--promising-search-radius);
+  background: #fff;
 }
 
+.promising-map-search:focus {
+  outline: 2px solid var(--promising-part);
+  outline-offset: -1px;
+}
+
+/* At the right, also when it is the only thing above the map (the legend has the field) */
 .promising-map-full {
+  margin-left: auto;
   font: inherit;
   cursor: pointer;
 }
@@ -1328,6 +1341,9 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   --promising-spot-width: 3px;
 
   --promising-hover-time: 0.12s;
+  /* The search field */
+  --promising-search-edge: #b9bec6;
+  --promising-search-radius: 6px;
   /* Searching: what was typed, marked in the names, and what does not hold it */
   --promising-search-mark: #ffe066;
   --promising-search-miss: #8a9099;
@@ -1338,7 +1354,10 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   --promising-veil-light: #e3e6ea;
   --promising-legend-font-size: 0.95rem;
   --promising-legend-padding: 0.3rem 0.6rem;
-  --promising-legend-indent: 0.9rem;
+  --promising-legend-indent: 0.6rem;
+  /* Each level outside the marked box this much darker, towards this colour */
+  --promising-legend-level-shade: #1d2430;
+  --promising-legend-level-step: 4%;
   --promising-legend-shaded-text: #3d434c;
   --promising-legend-shaded-hover: rgb(255 255 255 / 0.45);
   --promising-legend-number: #555;
@@ -1354,6 +1373,8 @@ body.dim-dev-menu .menu li > :not(.menu-visible, a) {
   --promising-legend-part: #f1f2f4;
   --promising-legend-part-line: #e2e4e8;
   --promising-legend-part-hover: 14%;
+  /* The labels in what is told about a point */
+  --promising-legend-label: #666;
   /* The picture of a row's area */
   --promising-swatch-size: 0.95rem;
   --promising-swatch-radius: 3px;
@@ -1486,7 +1507,15 @@ path.promising-spot {
 .promising-map-legend tr {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  /* Throughout the legend: a picture, a dot or a label beside text of several lines is level
+     with its first line */
+  align-items: start;
+}
+
+/* Each level a shade darker, outside the marked box */
+.promising-map-legend tr.promising-shaded,
+.promising-map-legend tr.promising-path {
+  background: color-mix(in srgb, var(--promising-veil-light), var(--promising-legend-level-shade) calc(var(--depth, 0) * var(--promising-legend-level-step)));
 }
 
 .promising-map-legend tr.promising-area {
@@ -1670,7 +1699,7 @@ path.promising-spot {
 
 .promising-map-legend tr.promising-legend-end > th {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .promising-map-legend tr.promising-legend-end td {
@@ -1688,7 +1717,7 @@ path.promising-spot {
 
 .promising-legend-name {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.45rem;
   border: 0;
   background: none;
@@ -1716,6 +1745,7 @@ path.promising-spot {
 /* The picture of a row's area, as it is on the map */
 .promising-swatch {
   flex: none;
+  margin-top: calc((1lh - var(--promising-swatch-size)) / 2);
   width: var(--promising-swatch-size);
   height: var(--promising-swatch-size);
   box-sizing: border-box;
@@ -1749,7 +1779,7 @@ path.promising-spot {
 /* A point: the dot it is on the map, and its name; chosen, a row below tells about it */
 .promising-legend-point {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.4rem;
   border: 0;
   background: none;
@@ -1776,6 +1806,7 @@ path.promising-spot {
 
 .promising-dot {
   flex: none;
+  margin-top: calc((1lh - var(--promising-dot-size)) / 2);
   width: var(--promising-dot-size);
   height: var(--promising-dot-size);
   border-radius: 50%;
@@ -1789,6 +1820,7 @@ path.promising-spot {
 }
 
 .promising-chosen > .promising-dot {
+  margin-top: calc((1lh - var(--promising-dot-chosen-size)) / 2);
   width: var(--promising-dot-chosen-size);
   height: var(--promising-dot-chosen-size);
 }
@@ -1809,6 +1841,8 @@ path.promising-spot {
 .promising-legend-info dl {
   display: grid;
   grid-template-columns: auto 1fr;
+  /* The label level with the first line of its value */
+  align-items: baseline;
   gap: 0.1rem 0.8rem;
   margin: 0.3rem 0;
 }
@@ -1818,7 +1852,12 @@ path.promising-spot {
 }
 
 .promising-legend-info dt {
-  color: #666;
+  /* Plain text, whatever the site does with dt (small capitals with a space above) */
+  margin: 0;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--promising-legend-label);
 }
 
 .promising-legend-info dd {

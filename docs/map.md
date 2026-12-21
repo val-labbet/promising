@@ -69,7 +69,7 @@ It is the same on any page: the parameters say what it shows, and nothing else i
 - **Across the 180th meridian:** an area on both sides of it (the USA with the Aleutians, Russia, New Zealand) is shown by its parts on the side of its largest part, not as the whole world.
 - **Moving freely:** drag to move the map, scroll or use + and − to zoom. A tooltip gives an area's or a point's name. The wheel zooms smoothly around the pointer, the way a click flies to an area; the map is drawn anew, and points grouped anew, only when it stops (Leaflet's own wheel zoom draws everything for every turn of the wheel).
 - **Room beside the legend:** what is marked is shown beside the legend, not under it, and again when the room changes: the legend shown or hidden, made wider, full screen.
-- **Coming back:** back on the page (from a vallokal's page), the map is where it was, and the legend scrolled as it was.
+- **Coming back:** back on the page (from a vallokal's page), the map is where it was, and the legend scrolled as it was. Leaflet does not follow the window itself (`trackResize: false`): a window that changed size while the map was away (a scroll bar coming or going) moved it; the map's own size is told while it is on the page.
 - **One element:** the map keeps its element, and Leaflet's map in it, from one draw to the next. Moving it and typing in its search do not draw the page again. Leaflet is given what to show after each draw (`Promising.drawn`), when the element is on the page and has a size.
 
 ## One's own area, and how much around it
@@ -91,6 +91,8 @@ The table beside the map has a row for each area the map shows, the same way:
 - **The top:** `all`, with how many points there are (with solo, one's own area).
 - **The way in:** each level's areas, sorted by name, the one gone into open with the next level inside it; the others shaded.
 - **The marked box:** the marked row, white and bold, and its parts below it, a little darker, in a box with a white edge, round corners and a shadow. Marked in the legend, the row clicked starts where it was and glides to the top while its parts unfold (`--promising-unfold-time`; none with reduced motion); marked on the map, the box is at the top at once (also when it was marked already). Clicking the marked row again, or a point chosen, shows it on the map again and brings it to the top.
+- **Levels:** each level is indented a little (`--promising-legend-indent`) and, outside the marked box, a shade darker (`--promising-legend-level-step`); the marked box starts at no indent, its parts one in.
+- **The first line:** a picture, a dot or a label beside text of several lines is level with its first line.
 - **A picture:** each row starts with a small square that looks like its area on the map: shaded, white, or with the part's colour along its edge.
 - **Tabs:** a marked area of the last layer has its name and its point as two tabs in the white box: the area marked, its name is white and bold; the point chosen, the point is, opening into the row about it below, and clicking the area's name goes back to the area alone.
 - **The last layer:** a row has its points, each a dot as on the map and its name. Clicking it goes to the point, as clicking it on the map does, and a row below tells about it (`item-info`) with a link to its page (`item-page`). A point in none of the parts (a vallokal of a valdistrikt there is no more) has a row of its own, after the parts, in the points' column with the area's empty.

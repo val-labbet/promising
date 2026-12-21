@@ -600,6 +600,9 @@ Promising.builtins ||= {};
   // What the map should show, worked out while the page is drawn; Leaflet gets it afterwards
   function update (m, vars, model)
   {
+    // How far the legend is scrolled, before the page is drawn again: taken off the page and put
+    // back (full screen, any change), an element is scrolled to its top
+    if (m.el.isConnected) m.sideScroll = m.side.scrollTop;
     m.layers = words(vars.layers).map(P.source).filter(s => s?.area && s.file);
     m.points = words(vars.points).map(P.source).filter(s => s?.point && s.file);
     m.at = String(vars.at || `ui.map.${m.id}`);
@@ -950,9 +953,12 @@ Promising.builtins ||= {};
     // A marked row and its parts, in a box of their own
     // (A row whose one area of the next layer was gone into by itself, Sorsele's one valdistrikt:
     // that area is its part, and the points of the row's area in none of it are shown too.)
-    const group = (row, k, depth, area = null) => {
+    const group = (row, k, given, area = null) => {
       if (plain.length) blocks.push(H.el('tbody', plain));
       plain = [];
+      // The marked box starts at no indent, whatever level it is at; its parts one in
+      const depth = 0;
+      row.style.setProperty('--depth', 0);
       const alone = k && area && k.feature !== area.feature && !k.whole;
       const parts = alone ? [{ layer: k.layer, feature: k.feature, colour: null }] : k && !k.whole ? k.parts : m.parts;
       const inside = [row];
@@ -1264,6 +1270,9 @@ Promising.builtins ||= {};
   {
     const map = m.leaflet = new L.LeafletMap(m.frame, {
       zoomSnap: 0, zoomDelta: 0.5, scrollWheelZoom: false,
+      // The size is told by a ResizeObserver, and only while the map is on the page: Leaflet's
+      // own following of the window moved it while it was away (a scroll bar coming or going)
+      trackResize: false,
       // Shift is for marking several, not for zooming to a box
       boxZoom: false,
     });
@@ -1540,6 +1549,13 @@ Promising.builtins ||= {};
     }
     if (shown && changed && anchor?.key) toTop(m, row, true);
     else if (shown && !anchor && (changed || scroll)) toTop(m, row, false);
+    // Marked anew (also the first time the page is opened) while files are on their way: at
+    // the top again when they have come, as the rows above and below it are drawn
+    if (changed && !anchor) m.settle = marked;
+    if (shown && !m.where?.loading && m.settle === marked && !changed) {
+      m.settle = null;
+      toTop(m, row, false);
+    } else if (!m.where?.loading && m.settle === marked && changed) m.settle = null;
     // Its parts unfold when they are there: now, or when they have come. Drawn again while they
     // unfold, they go on from where they were (a negative delay), not from the start.
     if (changed && (anchor?.key || scroll)) m.opening = marked;
@@ -1563,21 +1579,29 @@ Promising.builtins ||= {};
       m.away = true;
       return;
     }
-    // Back on the page: the legend scrolled as it was
-    if (m.away && m.sideScroll) m.side.scrollTop = m.sideScroll;
+    // The legend scrolled as it was: after the page was drawn again, and back on the page
+    if (m.sideScroll && m.side.scrollTop !== m.sideScroll) m.side.scrollTop = m.sideScroll;
+    // The map's height first (height: fill), so the legend is scrolled in its right size
+    fit(m);
     reveal(m);
     if (!window.L || !m.showMap) {
       m.away = false;
       return;
     }
-    fit(m);
     if (!m.leaflet) start(m);
     // The size first: a map back on the page after another one still has the size of none
     if (!sized(m)) return;
-    // Back on the page: where the map was
+    // Back on the page: where the map was (and again after the next frame, when the page has
+    // settled: a scroll bar may have come or gone)
     if (m.away && m.view) {
-      m.leaflet.setView(m.view.center, m.view.zoom, { animate: false });
+      const { center, zoom } = m.view;
+      m.leaflet.setView(center, zoom, { animate: false });
       m.room = room(m);
+      requestAnimationFrame(() => {
+        if (!sized(m)) return;
+        m.leaflet.setView(center, zoom, { animate: false });
+        m.room = room(m);
+      });
     }
     m.away = false;
     const where = m.where;
