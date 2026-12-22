@@ -106,7 +106,7 @@ Promising.builtins ||= {};
   const K = P.map ||= {};
 
   const {
-    groups, extent, words, fill, nameOf, set, no, keyOfArea, keyOfPoint, css, cssNumber, view,
+    groups, extent, polygonsOf, words, fill, nameOf, set, no, keyOfArea, keyOfPoint, css, cssNumber, view,
     union, bounds, around, inside, belongs, loaded, stepsOf, places, shownPlaces, seen, pointHit,
     hits, understand, busy, choose, pick, go, term, hitList, rows, row, toTop, point, link, keys,
     step, elementOf, hover, reveal
@@ -117,7 +117,7 @@ Promising.builtins ||= {};
   const ATTRIBUTION = '© OpenStreetMap';
   const WORLD = [[-85.05, -180], [85.05, 180]];
 
-  // Points to click from this zoom, or in the last layer
+  // Points to click from this zoom, or those of the area marked
   const CLOSE = 11;
 
   // How long typing waits before it filters, and before what is typed goes into the model
@@ -450,7 +450,14 @@ Promising.builtins ||= {};
     map.on('moveend', () => { if (m.el.isConnected && m.frame.clientWidth) m.view = { center: map.getCenter(), zoom: map.getZoom() }; });
     // The points under the areas: a click near one goes to it (where there is no area; over one,
     // the area hands the click on), pointing at one names it
-    map.on('click', event => { const t = near(m, event.containerPoint); if (t) act(m, t); });
+    // (Leaflet tells the map of a click on an area as well, after the area: one the area has
+    // handled is not handled again, else, the area marked and its points to click, it would go on
+    // to a point near where it was)
+    map.on('click', event => {
+      if (event.originalEvent && event.originalEvent === m.handled) return;
+      const t = clicked(m, event);
+      if (t) act(m, t);
+    });
     map.on('pointermove', event => pointAt(m, near(m, event.containerPoint)));
     m.frame.addEventListener('pointerleave', () => pointAt(m, null));
     // A new size (full screen, the panel, the legend opened or made wider) is told to Leaflet,
@@ -561,6 +568,23 @@ Promising.builtins ||= {};
     return key;
   };
 
+  // An area with another inside it taken out, as holes (Leaflet fills by the even-odd rule):
+  // each of the inner one's parts a hole in the part of the outer whose box holds it
+  function holed (f, inner)
+  {
+    if (!f.geometry || !inner?.geometry) return f;
+    const contains = (a, b) => a[0] <= b[0] && a[1] <= b[1] && a[2] >= b[2] && a[3] >= b[3];
+    const ringBox = ring => ring.reduce((b, [x, y]) => [Math.min(b[0], y), Math.min(b[1], x), Math.max(b[2], y), Math.max(b[3], x)], [90, 180, -90, -180]);
+    const outer = polygonsOf(f).map(polygon => [...polygon]);
+    const boxes = outer.map(polygon => ringBox(polygon[0]));
+    for (const polygon of polygonsOf(inner)) {
+      const b = ringBox(polygon[0]);
+      const host = outer.find((_, i) => contains(boxes[i], b));
+      if (host) host.push(polygon[0]);
+    }
+    return { type: 'Feature', id: f.id, properties: f.properties, geometry: { type: 'MultiPolygon', coordinates: outer } };
+  }
+
   // Areas as one Leaflet layer, each feature with the layer (source) it belongs to. How they
   // look is in the css, by their classes, the same as the rows of the legend
   function areas (m, list, pane, state)
@@ -570,20 +594,25 @@ Promising.builtins ||= {};
     if (!list.length) return null;
     const layerOf = new Map(list.map(([f, layer]) => [f, layer]));
     const wayOf = new Map(list.map(([f, , way]) => [f, way]));
+    // The whole at the top (rike), as the legend's top row: all
+    const wholes = new Set(list.filter(([, , , whole]) => whole).map(([f]) => f));
     return new L.GeoJSON({ type: 'FeatureCollection', features: list.map(([f]) => f) }, {
       pane, smoothFactor: 1.5,
       style: () => ({ className: `promising-area promising-${state}`, fillOpacity: 0 }),
       onEachFeature: (f, path) => {
         const layer = layerOf.get(f);
-        const key = keep(m, keyOfArea(layer, f), layer, f, path, wayOf.get(f));
-        path.bindTooltip(H.el('span', nameOf(layer, f)), { sticky: true });
+        const whole = wholes.has(f);
+        const key = keep(m, whole ? 'top' : keyOfArea(layer, f), layer, f, path, wayOf.get(f));
+        path.bindTooltip(H.el('span', whole ? m.all : nameOf(layer, f)), { sticky: true });
         // A point under it is clicked instead: Leaflet tells the map of a click only when no
         // area under it listens, so the area hands it on
         path.on('click', event => {
-          const t = near(m, event.containerPoint);
+          handled(m, event);
+          const t = clicked(m, event);
           if (t) return act(m, t);
           m.scroll = true;
-          choose(m, layer, f, event.originalEvent);
+          if (whole) go(m, {});
+          else choose(m, layer, f, event.originalEvent);
         });
         path.on('pointerover', () => hover(m, key, true));
         path.on('pointerout', () => hover(m, key, false));
@@ -728,8 +757,17 @@ Promising.builtins ||= {};
       m.areasKey = areasKey;
       m.paths = new Map();
       // Next to the way in, shaded: one can go sideways; none where one's own area is alone
-      swap(m, 'shaded', areas(m, trail.flatMap((t, i) => i <= m.alone ? [] : t.features.filter(f => !t.picked.includes(f))
-        .map(f => [f, t.layer, [...stepsOf(trail.slice(0, i)), { layer: t.layer, feature: f }]])), 'promising-shaded', 'shaded'));
+      // Undanstoppat (spotlight): nothing beside the way in down to one's own level, but the
+      // areas on the way in above what is marked, as the legend has them (Hela landet, the län):
+      // shaded, to click, the outer under the inner
+      // Each with a hole where the area inside it on the way in is, so the shade is the same
+      // all around what is marked, and what is marked is light
+      const markedAt = trail.findLastIndex(t => !t.auto);
+      const above = trail.flatMap((t, i) => i > m.top && i <= m.alone && i < markedAt && (t.whole || !t.auto) && t.picked.length === 1
+        ? [[holed(t.feature, trail[i + 1].feature), t.layer, null, t.whole]] : []);
+      const beside = trail.flatMap((t, i) => i <= m.alone ? [] : t.features.filter(f => !t.picked.includes(f))
+        .map(f => [f, t.layer, [...stepsOf(trail.slice(0, i)), { layer: t.layer, feature: f }]]));
+      swap(m, 'shaded', areas(m, [...above, ...beside], 'promising-shaded', 'shaded'));
       // The parts of the marked areas, and their colours along their edges
       const fills = areas(m, m.parts.map(p => [p.feature, p.layer, p.path]), 'promising-areas', 'part');
       swap(m, 'areas', fills);
@@ -756,7 +794,8 @@ Promising.builtins ||= {};
           onEachFeature: (f, path) => {
             path.bindTooltip(H.el('span', nameOf(k.layer, f)), { sticky: true });
             path.on('click', event => {
-              const t = near(m, event.containerPoint);
+              handled(m, event);
+              const t = clicked(m, event);
               if (t) return act(m, t);
               m.scroll = true;
               if (m.points.some(s => set(m.chosen[s.id])) || m.marked.length > 1) choose(m, k.layer, f, event.originalEvent);
@@ -832,7 +871,10 @@ Promising.builtins ||= {};
   {
     const lit = deepest(m);
     const zoom = m.leaflet.getZoom();
-    const close = zoom >= CLOSE || m.parts[0]?.layer === m.layers.at(-1) || !!lit;
+    // To click: the points of the area marked (a kommun's röstningslokaler, a valdistrikt's
+    // vallokal), or all when one is close; not those of an area's parts (a län's röstningslokaler
+    // lie among its kommuner, which one goes into first)
+    const close = zoom >= CLOSE || !!lit;
     const lists = m.points.filter(s => !m.hidden[s.id]).map(s => [s, loaded(s.file)]);
     const inMarked = m.held.filter(k => !k.whole);
     const key = JSON.stringify([lists.map(([s, list]) => s.id + (list ? '' : '…')), inMarked.map(k => keyOfArea(k.layer, k.feature)),
@@ -934,8 +976,16 @@ Promising.builtins ||= {};
     return best;
   }
 
+  // What a click goes to: the point whose name is shown (pointed at), so the click does what the
+  // tooltip says; without a pointer (a touch), the point near where it was
+  const clicked = (m, event) => m.pointed ?? near(m, event.containerPoint);
+
+  // A click an area has handled, not to be handled by the map after it
+  const handled = (m, event) => { m.handled = event.originalEvent ?? null; };
+
   // Clicked: a point goes to it, points as one zoom in, or go to them when they are at one place
   const act = (m, t) => {
+    pointAt(m, null);
     if (t.box) return m.leaflet.flyToBounds(bounds(t.box), { padding: [40, 40], maxZoom: 16, duration: 0.5 });
     m.scroll = true;
     pick(m, t.places[0]);
@@ -976,7 +1026,7 @@ Promising.builtins ||= {};
 
   // (maps: the maps made, by id, for the tests)
   Object.assign(K, {
-    maps, TILES, ATTRIBUTION, WORLD, CLOSE, FILTERING, TYPING, NARROWEST, WIDTH_KEY, plain, pairs,
+    maps, holed, clicked, handled, TILES, ATTRIBUTION, WORLD, CLOSE, FILTERING, TYPING, NARROWEST, WIDTH_KEY, plain, pairs,
     storage, create, edge, when, read, update, toggles, refresh, typed, trail, info, again, PANES,
     start, sized, beside, space, room, padding, keepWorld, relayout, wheel, swap, keep, areas,
     bands, outside, marks, fit, apply, deepest, pointStyle, radius, points, near, act, pointAt

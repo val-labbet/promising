@@ -206,24 +206,50 @@ var app = boot();
     row('Karlshamn').dispatchEvent({ type: 'mouseleave' });
   });
 
-  scenario('the map: clicking an area goes into it; a point clicked through the areas goes to it', async () => {
+  scenario('the map: an area clicked goes into it; points only of the area marked, clicked through it', async () => {
     theMap().paths.get('kommuner:1082').layers[0].fire('click', { containerPoint: { x: -9999, y: -9999 }, originalEvent: {} });
     await wait(1200);
     eq(P.model.asked.karta.kommuner, '1082');
-    ok(theMap().targets.length >= 18, 'its vallokaler can be clicked');
-    // Over an area, Leaflet tells the area of the click, not the map: the area hands it on
-    const t = theMap().targets.find(x => x.places[0].name === 'Björkhalla dagcentral');
-    const at = theMap().leaflet.latLngToContainerPoint([t.lat, t.lon]);
-    theMap().paths.get('valdistrikt:10820512').layers[0].fire('click', { containerPoint: at, originalEvent: {} });
+    theMap().leaflet.setView(theMap().leaflet.getCenter(), 9.5);
+    await wait(300);
+    eq(theMap().targets.length, 0, 'in a kommun, far out, its vallokaler are not to click: its valdistrikt are');
+    // Clicked where Björkhalla dagcentral is: its valdistrikt is marked, and then it can be clicked
+    const björkhalla = P.map.places(P.source('vallokaler'), P.json.loaded['vallokaler.json']).find(p => p.name === 'Björkhalla dagcentral');
+    const where = () => theMap().leaflet.latLngToContainerPoint([björkhalla.lat, björkhalla.lon]);
+    theMap().paths.get('valdistrikt:10820512').layers[0].fire('click', { containerPoint: where(), originalEvent: {} });
     await wait(1200);
-    eq(P.model.asked.karta.vallokaler, '10/82/0512', 'clicked over its valdistrikt:');
-    // Over the marked valdistrikt's own inside, the same
-    P.set('asked.karta', { län: '10', kommuner: '1082', valdistrikt: '10820512' });
-    await wait(900);
-    const there = theMap().leaflet.latLngToContainerPoint([t.lat, t.lon]);
-    theMap().drawn.inside.eachLayer(g => g.eachLayer(path => path.fire('click', { containerPoint: there, originalEvent: {} })));
+    eq(P.model.asked.karta.valdistrikt, '10820512', 'the valdistrikt, not its vallokal:');
+    eq(P.model.asked.karta.vallokaler, undefined);
+    ok(theMap().targets.some(x => x.places[0] === björkhalla), 'now its vallokal can be clicked');
+    // Over the marked valdistrikt's own inside, Leaflet tells the area, which hands it on
+    theMap().drawn.inside.eachLayer(g => g.eachLayer(path => path.fire('click', { containerPoint: where(), originalEvent: {} })));
     await wait(1200);
     eq(P.model.asked.karta.vallokaler, '10/82/0512', 'clicked over the marked valdistrikt:');
+    P.set('asked.visa', 'tabell,sök');
+  });
+
+  scenario('röstningslokaler: in a län, its kommuner are clicked, not the lokaler among them', async () => {
+    await go('röstningslokaler-översikt', ['asked.karta', { län: '10' }], { 'asked.visa': 'tabell,karta,sök' });
+    const map = P.map.maps['röstningslokaler'];
+    eq(map.targets.length, 0, 'no lokal to click in a län');
+    // Clicked where one of its lokaler is (the click goes on to the map, after the kommun has
+    // been marked and its lokaler can be clicked: it must not go on to the lokal)
+    const one = P.map.places(P.source('röstningslokaler'), P.json.loaded['röstningslokaler.json']).find(p => p.located && p.item.KOMMUNKOD === '82' && p.item.LÄNSKOD === '10');
+    map.paths.get('kommuner:1082').layers[0].fire('click', { containerPoint: map.leaflet.latLngToContainerPoint([one.lat, one.lon]), originalEvent: {} });
+    await wait(1200);
+    eq(P.model.asked.karta.kommuner, '1082', 'the kommun clicked:');
+    eq(P.model.asked.karta.röstningslokaler, undefined, 'not a lokal where it was clicked:');
+    ok(map.targets.length >= 5, 'then its lokaler can be clicked');
+    // A click does what the tooltip says: a lokal's name shown, to the lokal
+    const lokal = map.targets[0];
+    map.leaflet.fire('pointermove', { containerPoint: map.leaflet.latLngToContainerPoint([lokal.lat, lokal.lon]) });
+    ok(map.pointed === lokal && map.tip, 'its name shown');
+    map.drawn.inside.eachLayer(g => g.eachLayer(path => path.fire('click', { containerPoint: { x: -9999, y: -9999 }, originalEvent: {} })));
+    await wait(1200);
+    eq(P.model.asked.karta.röstningslokaler, lokal.places[0].key, 'clicked with its name shown:');
+    // The pointer away, no name shown: the area's
+    map.leaflet.fire('pointermove', { containerPoint: { x: -9999, y: -9999 } });
+    ok(!map.pointed, 'no name shown');
     P.set('asked.visa', 'tabell,sök');
   });
 
@@ -234,6 +260,26 @@ var app = boot();
     const [s, w, n, e] = map.target;
     ok(s <= 55.7 && n >= 64.1 && w <= -51.7 && e >= 12.5, 'from Köpenhamn to Nuuk: ' + map.target.map(x => x.toFixed(1)));
     eq(find(map.leaflet.svg, x => x.tagName === 'PATH' && (has(x, 'promising-part') || has(x, 'promising-marked'))).length, 0, 'no outlines');
+    P.set('asked.visa', 'tabell,sök');
+  });
+
+  scenario('the map, undanstoppat: what the legend has above what is marked is on the map, to click', async () => {
+    P.set('asked.filter', { ...P.model.asked.filter, län: '06', kommun: '0662', fokus: 'kommuner', utanför: 'spotlight' });
+    await go('vallokaler', ['asked.karta', { län: '06', kommuner: '0662' }], { 'asked.visa': 'tabell,karta,sök' });
+    const top = theMap().paths.get('top'), län = theMap().paths.get('län:06');
+    ok(top && län, 'Hela landet and Jönköping drawn');
+    ok(top.layers.concat(län.layers).every(l => has(l.getElement(), 'promising-shaded')), 'shaded');
+    eq(paths('promising-shaded').length, 2, 'and nothing beside them');
+    const rings = layer => layer.feature.geometry.coordinates.reduce((n, polygon) => n + polygon.length, 0);
+    const own = P.json.loaded['geo/län.geojson'].features.find(f => f.id === '06');
+    ok(rings(län.layers[0]) > own.geometry.coordinates.reduce((n, p) => n + p.length, 0), 'Jönköping with a hole where Gislaved is');
+    län.layers[0].fire('click', { containerPoint: { x: -9999, y: -9999 }, originalEvent: {} });
+    await wait(1200);
+    eq(JSON.stringify(P.model.asked.karta), '{"län":"06"}', 'Jönköping clicked:');
+    theMap().paths.get('top').layers[0].fire('click', { containerPoint: { x: -9999, y: -9999 }, originalEvent: {} });
+    await wait(1200);
+    eq(JSON.stringify(P.model.asked.karta), '{}', 'Hela landet clicked:');
+    P.set('asked.filter', { ...P.model.asked.filter, fokus: 'av', utanför: 'beacon' });
     P.set('asked.visa', 'tabell,sök');
   });
 

@@ -16,6 +16,14 @@ var L = (() => {
     fire (type, event = {}) { for (const fn of this.handlers?.[type] || []) fn(event); return this; }
   }
   class Layer extends Evented {
+    // A click on a layer goes on to the map after it, with the same event (as in Leaflet)
+    // (whom it goes to is known before: also when the layer is taken away meanwhile)
+    fire (type, event = {}) {
+      const map = this.map;
+      super.fire(type, event);
+      if (type === 'click' && map) map.fire('click', event);
+      return this;
+    }
     addTo (map) { if (this.map === map) return this; this.map = map; map.layers.add(this); this.added?.(); return this; }
     remove () { this.removed?.(); this.map?.layers.delete(this); this.map = null; return this; }
     bindTooltip () { return this; }
@@ -79,7 +87,8 @@ var L = (() => {
     createPane () { return document.createElement('div'); }
     setView (center, zoom) { this.center = latlng(center); this.zoom = zoom; this.fire('zoomend').fire('moveend'); return this; }
     fitBounds ([[s, w], [n, e]]) { return this.setView([(s + n) / 2, (w + e) / 2], Math.max(this.min, Math.min(17, Math.log2(360 / Math.max(e - w, 1e-6)) + 1))); }
-    flyToBounds (b, options) { return this.fitBounds(b, options); }
+    // Flying takes a while: the map is where it was until then (a click goes on in the meantime)
+    flyToBounds (b, options) { setTimeout(() => this.fitBounds(b, options), 0); return this; }
     getZoom () { return this.zoom; }
     getCenter () { return this.center; }
     getMinZoom () { return this.min; }

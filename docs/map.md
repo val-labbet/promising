@@ -81,7 +81,7 @@ It is the same on any page: the parameters say what it shows, and nothing else i
 | | |
 |---|---|
 | `solo` (Dolt) | only one's own area, as if the rest of the world were not there: the legend starts with it, the map shows nothing beside it, and only its points |
-| `spotlight` (Undanstoppat) | one comes straight to one's own area, and down to its level one sees only the way in, nothing beside it, wherever one goes: marking its län shows the län and its kommuner under Hela landet, not the other län. The rest is reached from the rows above: Hela landet opens all the län |
+| `spotlight` (Undanstoppat) | one comes straight to one's own area, and down to its level one sees only the way in, nothing beside it, wherever one goes: marking its län shows the län and its kommuner under Hela landet, not the other län. The rest is reached from the rows above: Hela landet opens all the län. On the map the same: the areas above what is marked (the län, Hela landet) shaded, to click, nothing beside them |
 | `beacon` (Nedtonat) | everything, as without it; one's own area has a ★ and the map starts there |
 
 With several, the deepest solo is the world, and a spotlight deeper in it is seen within it.
@@ -137,8 +137,8 @@ The field (`search:`) looks in what was marked when one began to type. While typ
 ## Points
 
 - **Without a place:** an item without latitude and longitude is listed in the legend (by its `areas:`), with a ring instead of a dot, but not drawn on the map.
-- **Under the areas:** the points lie at the bottom, seen through the clear parts and under the shade outside. A click near one, or pointing at it, goes through the areas to it: its name is shown instead of the area's.
-- **Far out, small:** until one is in the last layer (a kommun with its valdistrikt) or zoomed in close, the points are small dots, not to click; the areas are. They grow as one zooms in.
+- **Under the areas:** the points lie at the bottom, seen through the clear parts and under the shade outside. A click near one, or pointing at it, goes through the areas to it: its name is shown instead of the area's. A click does what the tooltip says: with a point's name shown, it goes to the point; with an area's, to the area (without a pointer, a touch, to the point near it).
+- **To click, the points of the area marked:** a kommun's röstningslokaler, a valdistrikt's vallokal, or all once one is close (zoom 11). In a län its röstningslokaler lie among its kommuner, and a click goes to the kommun; in a kommun, to the valdistrikt, and then its vallokal can be clicked. The others are small dots, growing as one zooms in.
 - **Bright or shaded:** the points in the area one is in are bright, the others shaded. At the top all are bright.
 - **Which area a point is in:** what its source's `areas:` in `meta/data.yaml` says, by its fields (a vallokal belongs to its valdistrikt also when it lies outside it); without `areas:`, the areas whose outline it is inside. See [data.md](data.md).
 - **The last layer:** a marked valdistrikt and its vallokal are lit up, and the map shows both.
