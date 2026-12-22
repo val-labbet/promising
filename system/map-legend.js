@@ -101,6 +101,7 @@ Promising.builtins ||= {};
     }
     m.hits = new Map();
     m.rows = new Map();
+    m.rowAreas = new Map();
     m.ups = new Map();
     if (!m.showLegend || !m.where) return H.mount(m.table);
     const trail = m.where.trail;
@@ -269,7 +270,7 @@ Promising.builtins ||= {};
     const end = layer === m.layers.at(-1);
     const list = shownPlaces(m).length ? (way?.length > 1 ? placesOn(m, way) : placesIn(m, layer, f)) : null;
     return row(m, {
-      key: keyOfArea(layer, f), name: nameOf(layer, f), state, depth, colour, up, home: own(m, layer, f), miss,
+      key: keyOfArea(layer, f), name: nameOf(layer, f), state, depth, colour, up, home: own(m, layer, f), miss, area: { layer, feature: f },
       count: list && (!end || m.pointRows) ? list.filter(p => pointHit(m, p)).length : null,
       points: list && end && !m.pointRows ? list : null,
       open: !!list && m.pointRows && state === 'marked' && list.some(p => isChosen(m, p)),
@@ -323,6 +324,7 @@ Promising.builtins ||= {};
     H.el('th', { scope: 'row' }, name),
     H.el('td', r.points ? r.points.map(p => point(m, p)) : r.count ?? ''));
     m.rows.set(r.key, tr);
+    if (r.area) m.rowAreas.set(r.key, r.area);
     if (r.up) m.ups.set(name, r.up);
     tr.go = r.go;
     return tr;
@@ -461,10 +463,13 @@ Promising.builtins ||= {};
   // A row and its area, pointed at in either
   const elementOf = layer => layer?.getElement?.() ?? layer?._path ?? null;
 
+  // (An area with no outline, made from fields: its points gathered on the map, K.gather in map.js)
   function hover (m, key, on)
   {
     m.rows.get(key)?.classList.toggle('promising-hover', on);
     for (const l of m.paths.get(key)?.layers || []) elementOf(l)?.classList.toggle('promising-hover', on);
+    const area = m.rowAreas?.get(key);
+    if (area && !area.feature.geometry) K.gather(m, area, on);
   }
 
   // A point pointed at in the legend: a ring around it on the map, on top of everything

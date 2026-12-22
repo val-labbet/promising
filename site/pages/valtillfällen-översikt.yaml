@@ -1,0 +1,29 @@
+- p:
+  - text: Alla valtillfällen, de som har varit och de som kommer. Ett valtillfälle är en valdag med en eller flera valtyper. För de val Valmyndigheten har publicerat valgeografi för finns också indelningen.
+- table:
+  - class: valtillfällen
+  - thead:
+    - tr:
+      - th:
+        - text: Valtillfälle
+      - th:
+        - text: Valdag
+      - th:
+        - text: Valtyper
+      - th:
+        - text: Läge
+  - tbody:
+    - per:
+      - provided.valtillfällen[v]:
+        - tr:
+          - class: valtillfälle-{v.läge}
+          - td:
+            - a:
+              - href: page:valtillfälle?valtillfälle={v.kod}
+              - text: '{v.namn}'
+          - td:
+            - text: '{v.valdag}'
+          - td:
+            - text: '{v.typer}'
+          - td:
+            - text: '{v.läge-text}'

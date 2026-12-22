@@ -1,2 +1,30 @@
 - p:
   - text: Du kan förtidsrösta hos din kommun från 18 dagar före valdagen.
+- h2:
+  - text: Hitta en röstningslokal
+- search-field:
+  - in: röstningslokaler
+  - fields:
+    - LOKAL
+    - GATUADRESS
+    - ORT
+    - KOMMUN
+  - placeholder: Sök på ort, adress eller lokal…
+  - max: 20
+  - ul:
+    - class: search-hits
+    - per:
+      - search.hits[v]:
+        - li:
+          - a:
+            - href: page:röstningslokal?lokal={v.ID}
+            - strong:
+              - text: '{v.LOKAL}'
+            - br: []
+            - small:
+              - text: '{v.GATUADRESS}, {v.KOMMUN}'
+  - if:
+    - search.none:
+      - p:
+        - class: search-empty
+        - text: Ingen hittades.

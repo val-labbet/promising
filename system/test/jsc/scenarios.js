@@ -54,6 +54,39 @@ var app = boot();
   for (let i = 0; i < 300 && !P.model?.asked?.page; i++) await sleep(10);
   await wait(1200);
 
+  scenario('valtillfällen: all of them, one with its division; the election in focus from the file', async () => {
+    P.set('asked.time', '2026-08-01T12:00:00');
+    await go('valtillfällen-översikt');
+    const list = find(app, n => n.tagName === 'TR' && (n.className || '').startsWith('valtillfälle-'));
+    eq(list.length, 8, 'every valtillfälle');
+    ok(list[0].textContent.includes('Val 2022') && list[0].textContent.includes('Genomfört'), 'the oldest first, done');
+    ok(list.find(r => r.textContent.includes('Val 2026')).textContent.includes('Kommande'), 'val 2026 to come');
+    const user = P.model.asked.user;
+    P.set('asked.user', '1');
+    eq(P.model.provided['fokus-val']?.kod, 'val2026', 'in focus, for one who may vote');
+    eq(P.model.provided['dagar-till-val'], 43, 'the days to it');
+    P.set('asked.user', user);
+    await go('valtillfälle', null, { 'asked.valtillfälle': 'val2026' });
+    const h2 = find(app, n => n.tagName === 'H2').map(n => n.textContent);
+    ok(h2.includes('Riksdag (RD)') && h2.includes('Kommun (KF)'), 'its valtyper');
+    ok(app.textContent.includes('29 riksdagsvalkretsar: 290 kommuner'), 'its division told');
+    ok(find(app, n => n.tagName === 'SUMMARY').some(n => n.textContent.startsWith('Blekinge län')), 'its areas');
+    await go('valtillfälle', null, { 'asked.valtillfälle': 'eu2029' });
+    ok(app.textContent.includes('inte publicerat valgeografi'), 'one with no division yet');
+    P.set('asked.time', null);
+  });
+
+  scenario('röstningslokaler: told apart by their id, kommun and number; a link to one opens it', async () => {
+    await go('röstningslokaler-översikt', ['asked.karta', { län: '10', kommuner: '1082' }]);
+    const map = P.map.maps['röstningslokaler'];
+    const keys = map.points[0] ? P.map.places(P.source('röstningslokaler'), P.json.loaded['röstningslokaler.json']).map(p => p.key) : [];
+    ok(keys.length > 2900 && keys.every(k => /^\d{4}-\d{3}$/.test(k)), 'every one an id');
+    eq(new Set(keys).size, keys.length, 'none twice');
+    await go('röstningslokal', null, { 'asked.lokal': '1082-005' });
+    ok(find(app, n => n.tagName === 'H1').some(n => n.textContent === 'Rådhuset, Rådhussalen'), 'the lokal by its id');
+    eq(find(app, n => n.tagName === 'INPUT' && n.id === 'ID')[0]?.value, '1082-005', 'its id shown');
+  });
+
   scenario('vallokaler: the whole marked, the län its parts', async () => {
     await go('vallokaler', ['asked.karta', {}]);
     const top = groupRows()[0];
@@ -157,7 +190,22 @@ var app = boot();
     eq(g.filter(r => has(r, 'promising-part')).map(nameOf).join(', '), 'Bjuv, Helsingborg, Höganäs');
   });
 
+  scenario('karta: the background switched off and on; the switches folded, how many on', async () => {
+    await go('karta', ['asked.karta', {}], { 'asked.lager': 'län,kommuner,vallokaler,bakgrund', 'asked.visa': 'tabell,karta,sök' });
+    const map = theMap();
+    ok(map.leaflet.layers.has(map.tileLayer), 'the background on');
+    eq(find(map.toggles, n => n.tagName === 'SUMMARY')[0].textContent, 'Lager · 4/11');
+    P.set('asked.lager', 'län,kommuner,vallokaler');
+    await wait(400);
+    ok(!map.leaflet.layers.has(map.tileLayer), 'the background off');
+    P.set('asked.lager', 'län,kommuner,vallokaler,bakgrund');
+    await wait(400);
+    ok(map.leaflet.layers.has(map.tileLayer), 'and on again');
+    P.set('asked.visa', 'tabell,sök');
+  });
+
   scenario('karta: röstningslokaler have nothing to do with valdistrikt', async () => {
+    await go('karta', null, { 'asked.lager': 'län,riksdagsvalkretsar,regioner,regionvalkretsar,kommuner,kommunvalkretsar,valdistrikt,vallokaler,röstningslokaler' });
     P.set('asked.karta', { län: '12', riksdagsvalkretsar: '11', kommuner: '1280' });
     await wait(1500);
     ok(groupRows().some(r => has(r, 'promising-map-legend-points') && cellOf(r) === 'Fabriken DV'), 'a röstningslokal below the valdistrikt');
@@ -250,6 +298,17 @@ var app = boot();
     // The pointer away, no name shown: the area's
     map.leaflet.fire('pointermove', { containerPoint: { x: -9999, y: -9999 } });
     ok(!map.pointed, 'no name shown');
+    P.set('asked.visa', 'tabell,sök');
+  });
+
+  scenario('the map, grouped by a field: a country pointed at in the legend, its points gathered', async () => {
+    await go('utlandsmyndigheter', ['asked.plats', {}], { 'asked.visa': 'tabell,karta,sök' });
+    const map = P.map.maps.utlandsmyndigheter;
+    const danmark = rows().find(r => nameOf(r).startsWith('Danmark'));
+    danmark.dispatchEvent({ type: 'mouseenter' });
+    ok(map.gathered && map.leaflet.layers.has(map.gathered), 'its points marked on the map');
+    danmark.dispatchEvent({ type: 'mouseleave' });
+    ok(!map.gathered, 'and no more when the pointer leaves');
     P.set('asked.visa', 'tabell,sök');
   });
 

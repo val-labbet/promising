@@ -34,6 +34,10 @@ meta/data.yaml (docs/data.md, docs/map.md).
                                   those on are kept there (comma separated)
     - at-first: län, kommuner, vallokaler    those on at first (all without it)
     - fixed: rike                 layers always on, not to switch
+    - switch-title: Lager         what the switches are called (Layers); they are folded
+                                  away under it, how many are on beside it
+    - tiles-id: bakgrund          the background's switch, kept with the others (tiles) …
+    - tiles-title: Bakgrundskarta … and its name (Background)
 
   The points
     - cluster: false              points close to each other lie on each other (true: as one,
@@ -106,10 +110,10 @@ Promising.builtins ||= {};
   const K = P.map ||= {};
 
   const {
-    groups, extent, polygonsOf, words, fill, nameOf, set, no, keyOfArea, keyOfPoint, css, cssNumber, view,
-    union, bounds, around, inside, belongs, loaded, stepsOf, places, shownPlaces, seen, pointHit,
-    hits, understand, busy, choose, pick, go, term, hitList, rows, row, toTop, point, link, keys,
-    step, elementOf, hover, reveal
+    groups, extent, polygonsOf, placesIn, words, fill, nameOf, set, no, keyOfArea, keyOfPoint, css,
+    cssNumber, view, union, bounds, around, inside, belongs, loaded, stepsOf, places, shownPlaces,
+    seen, pointHit, hits, understand, busy, choose, pick, go, term, hitList, rows, row, toTop,
+    point, link, keys, step, elementOf, hover, reveal
   } = K;
 
   const maps = {};
@@ -237,13 +241,19 @@ Promising.builtins ||= {};
     m.fixed = new Set(words(vars.fixed));
     if (m.switchAt) {
       const stored = H.get(model, m.switchAt);
-      m.on = new Set(set(stored) ? words(stored) : set(vars['at-first']) ? words(vars['at-first']) : [...m.allLayers, ...m.points].map(s => s.id));
+      m.tilesId = String(vars['tiles-id'] ?? 'tiles');
+      m.on = new Set(set(stored) ? words(stored) : set(vars['at-first']) ? words(vars['at-first'])
+        : [...m.allLayers, ...m.points].map(s => s.id).concat(m.tilesId));
       for (const s of m.points) m.hidden[s.id] = !m.on.has(s.id);
       m.layers = m.allLayers.filter(l => m.fixed.has(l.id) || m.on.has(l.id));
     } else m.layers = m.allLayers;
     m.at = String(vars.at || `ui.map.${m.id}`);
     m.all = String(vars.all ?? 'All');
     m.tiles = set(vars.tiles) ? String(vars.tiles) : TILES;
+    m.tilesTitle = String(vars['tiles-title'] ?? 'Background');
+    m.switchTitle = String(vars['switch-title'] ?? 'Layers');
+    // The background, unless switched off
+    m.showTiles = m.tiles !== 'none' && (!m.switchAt || m.on.has(m.tilesId));
     m.attribution = vars.attribution === undefined ? (vars.tiles ? '' : ATTRIBUTION) : String(vars.attribution);
     m.itemPage = set(vars['item-page']) ? String(vars['item-page']) : null;
     m.itemParam = String(vars['item-param'] ?? 'id');
@@ -320,19 +330,25 @@ Promising.builtins ||= {};
         H.el('input', { type: 'checkbox', checked: !m.hidden[s.id], onchange: event => { m.hidden[s.id] = !event.target.checked; refresh(m); } }),
         ' ', s.title ?? s.id)));
     }
+    const all = [...m.allLayers.filter(l => !m.fixed.has(l.id)), ...m.points].map(s => s.id)
+      .concat(m.tiles !== 'none' ? [m.tilesId] : []);
     const flip = (id, on) => {
       const next = new Set(m.on);
       if (on) next.add(id); else next.delete(id);
-      const list = [...m.allLayers, ...m.points].map(s => s.id).filter(x => next.has(x));
-      P.set(m.switchAt, list.join(',') || '-');
+      P.set(m.switchAt, all.filter(x => next.has(x)).join(',') || '-');
     };
-    const item = s => H.el('label', { class: 'promising-map-switch' },
-      H.el('input', { type: 'checkbox', checked: m.on.has(s.id), onchange: event => flip(s.id, event.target.checked) }),
-      ' ', s.title ?? s.id);
-    H.mount(m.toggles,
-      m.allLayers.filter(l => !m.fixed.has(l.id)).map(item),
-      H.el('span', { class: 'promising-map-switch-gap', 'aria-hidden': 'true' }),
-      m.points.map(item));
+    const item = (id, title) => H.el('label', { class: 'promising-map-switch' },
+      H.el('input', { type: 'checkbox', checked: m.on.has(id), onchange: event => flip(id, event.target.checked) }),
+      ' ', title);
+    const group = items => items.length ? H.el('div', { class: 'promising-map-switch-group' }, items) : null;
+    // Folded away under their name, how many are on beside it; open as one left it
+    H.mount(m.toggles, H.el('details', { class: 'promising-map-switches', open: m.switchesOpen || null,
+      ontoggle: event => { m.switchesOpen = event.target.open; } },
+    H.el('summary', `${m.switchTitle} · ${all.filter(id => m.on.has(id)).length}/${all.length}`),
+    H.el('div', { class: 'promising-map-switch-list' },
+      group(m.allLayers.filter(l => !m.fixed.has(l.id)).map(l => item(l.id, l.title ?? l.id))),
+      group(m.points.map(s => item(s.id, s.title ?? s.id))),
+      group(m.tiles !== 'none' ? [item(m.tilesId, m.tilesTitle)] : []))));
   }
 
   // The legend and the map anew, without drawing the page: what was typed, a source switched off
@@ -439,7 +455,7 @@ Promising.builtins ||= {};
     m.canvasTop = new L.Canvas({ pane: 'promising-top', padding: 0.2 });
     if (m.tiles && m.tiles !== 'none') {
       // Only the tiles of the one world: outside it there are none (the server answers 400)
-      new L.TileLayer(m.tiles, { maxZoom: 19, noWrap: true, bounds: WORLD, attribution: plain(m.attribution) }).addTo(map);
+      m.tileLayer = new L.TileLayer(m.tiles, { maxZoom: 19, noWrap: true, bounds: WORLD, attribution: plain(m.attribution) });
     }
     map.setView([62, 16], 4);
     // Points grow, and become one or apart again, once one has stopped zooming
@@ -747,6 +763,12 @@ Promising.builtins ||= {};
       });
     }
     m.away = false;
+    // The background, as switched
+    if (m.tileLayer && m.showTiles !== m.tilesShown) {
+      if (m.showTiles) m.tileLayer.addTo(m.leaflet);
+      else m.tileLayer.remove();
+      m.tilesShown = m.showTiles;
+    }
     const where = m.where;
     if (!where || where.loading) return;
     const trail = where.trail;
@@ -980,6 +1002,30 @@ Promising.builtins ||= {};
   // tooltip says; without a pointer (a touch), the point near where it was
   const clicked = (m, event) => m.pointed ?? near(m, event.containerPoint);
 
+  // An area with no outline pointed at in the legend (a land, by: LAND): its points gathered as
+  // one, with how many they are, when they lie close on the map; spread out, a ring around each
+  const GATHER = 80;
+  function gather (m, { layer, feature }, on)
+  {
+    m.gathered?.remove();
+    m.gathered = null;
+    if (!on || !m.leaflet || !m.showMap) return;
+    const list = placesIn(m, layer, feature).filter(p => p.located);
+    if (!list.length) return;
+    const at = list.map(p => m.leaflet.latLngToContainerPoint([p.lat, p.lon]));
+    const xs = at.map(p => p.x), ys = at.map(p => p.y);
+    const spread = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    if (spread <= GATHER) {
+      const lat = list.reduce((n, p) => n + p.lat, 0) / list.length, lon = list.reduce((n, p) => n + p.lon, 0) / list.length;
+      const size = Math.round(Math.max(26, spread + 18) + 6 * Math.log10(list.length));
+      m.gathered = new L.Marker([lat, lon], { pane: 'promising-top', interactive: false,
+        icon: new L.DivIcon({ className: 'promising-map-cluster promising-map-gathered', iconSize: [size, size], html: H.el('span', String(list.length)) }) });
+    } else {
+      m.gathered = new L.LayerGroup(list.map(p => new L.CircleMarker([p.lat, p.lon], { pane: 'promising-top', radius: 9, interactive: false, className: 'promising-spot' })));
+    }
+    m.gathered.addTo(m.leaflet);
+  }
+
   // A click an area has handled, not to be handled by the map after it
   const handled = (m, event) => { m.handled = event.originalEvent ?? null; };
 
@@ -1026,7 +1072,7 @@ Promising.builtins ||= {};
 
   // (maps: the maps made, by id, for the tests)
   Object.assign(K, {
-    maps, holed, clicked, handled, TILES, ATTRIBUTION, WORLD, CLOSE, FILTERING, TYPING, NARROWEST, WIDTH_KEY, plain, pairs,
+    maps, holed, clicked, handled, gather, TILES, ATTRIBUTION, WORLD, CLOSE, FILTERING, TYPING, NARROWEST, WIDTH_KEY, plain, pairs,
     storage, create, edge, when, read, update, toggles, refresh, typed, trail, info, again, PANES,
     start, sized, beside, space, room, padding, keepWorld, relayout, wheel, swap, keep, areas,
     bands, outside, marks, fit, apply, deepest, pointStyle, radius, points, near, act, pointAt

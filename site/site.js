@@ -24,17 +24,34 @@ Pretend services, called from forms with call: (docs/services.md):
   const FOCUS_TYPES = ['rd', 'rf', 'kf', 'eu', 'st'];
   const DAY = 86400000;
 
+  // The valtillfällen, from data/valtillfällen.json (made by ../valgeografi): loaded once, and
+  // the first page waits for it, since the axioms count the days to the election in focus
+  const VALTILLFÄLLEN = 'valtillfällen.json';
+  let asked = false;
+  function valtillfällen ()
+  {
+    const list = Promising.json?.loaded[VALTILLFÄLLEN];
+    if (list) return list;
+    if (!asked && Promising.json) {
+      asked = true;
+      Promising.waitFor(Promising.json(VALTILLFÄLLEN));
+    }
+    return [];
+  }
+
   // The nearest election, within -14 to +365 days, of a type the user may vote in
-  function focusElection (model, now)
+  function focusElection (model, list, now)
   {
     const rights = model.provided.user?.rösträtt || {};
     let best = null;
-    for (const [date, types] of Object.entries(model.config.val || {})) {
-      const days = (new Date(date).getTime() - now) / DAY;
+    for (const v of list) {
+      const days = (new Date(v.valdag).getTime() - now) / DAY;
       if (days < -14 || days > 365) continue;
-      const kinds = Object.keys(types || {});
+      const kinds = (v.valtyper || []).map(t => String(t.kod).toLowerCase());
       if (!kinds.some(t => FOCUS_TYPES.includes(t)) || !kinds.some(t => rights[t])) continue;
-      if (!best || Math.abs(days) < Math.abs(best.days)) best = { datum: date, typer: types, days };
+      if (!best || Math.abs(days) < Math.abs(best.days)) {
+        best = { datum: v.valdag, typer: Object.fromEntries(kinds.map(t => [t, true])), kod: v.kod, days };
+      }
     }
     return best;
   }
@@ -45,8 +62,17 @@ Pretend services, called from forms with call: (docs/services.md):
     const now = time.getTime();
     p['datum-text'] = `${DAYS[time.getDay()]}, den ${time.getDate()} ${MONTHS[time.getMonth()]} ${time.getFullYear()}`;
 
-    const focus = focusElection(model, now);
-    p['fokus-val'] = focus && { datum: focus.datum, typer: focus.typer };
+    // Every valtillfälle, with whether it is to come, today or done, as of the time chosen
+    const list = valtillfällen();
+    const today = [time.getFullYear(), time.getMonth() + 1, time.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    p.valtillfällen = list.map(v => ({
+      ...v,
+      läge: v.valdag > today ? 'kommande' : v.valdag === today ? 'idag' : 'genomfört',
+      'läge-text': v.valdag > today ? 'Kommande' : v.valdag === today ? 'Valdag idag' : 'Genomfört',
+    }));
+
+    const focus = focusElection(model, list, now);
+    p['fokus-val'] = focus && { datum: focus.datum, typer: focus.typer, kod: focus.kod };
     p['fokus-val-datum'] = focus?.datum ?? null;
 
     const days = focus ? Math.ceil((new Date(focus.datum).getTime() - now) / DAY) : null;

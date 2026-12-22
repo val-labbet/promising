@@ -72,6 +72,10 @@ it was written, so a later rule still wins.
 
   --promising-hover-time: 0.12s;
 
+  /* The switches of the layers, under the map, opened */
+  --promising-switch-font-size: 0.85rem;
+  --promising-switch-column: 10rem;
+
   /* The room left around what the map goes to (pixels), beside the legend */
   --promising-map-padding: 48;
 
@@ -453,15 +457,36 @@ path.promising-band.promising-dim {
 }
 
 /* The switches under the map */
+.promising-map-switches > summary {
+  cursor: pointer;
+  color: var(--promising-legend-number);
+}
+
+/* Open: tight, in columns, the layers, the points and the background each a group */
+.promising-map-switch-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.4rem;
+  margin-top: 0.3rem;
+  font-size: var(--promising-switch-font-size);
+}
+
+.promising-map-switch-group {
+  columns: var(--promising-switch-column) auto;
+  column-gap: 1rem;
+}
+
 .promising-map-switch {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.3rem;
   white-space: nowrap;
+  line-height: 1.5;
+  break-inside: avoid;
 }
 
-.promising-map-switch-gap {
-  width: 0.5rem;
+.promising-map-switch input {
+  margin: 0;
 }
 
 /* A point pointed at through the areas over it: its name, not the area's */
@@ -924,6 +949,14 @@ path.promising-spot {
 .promising-map-cluster.promising-map-out {
   background: var(--promising-point-out);
   opacity: 0.6;
+}
+
+/* An area with no outline pointed at in the legend: its points as one */
+.promising-map-cluster.promising-map-gathered {
+  background: var(--promising-point);
+  border: 3px solid var(--promising-spot);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.8), 0 2px 8px rgb(0 0 0 / 0.4);
+  font-size: 12px;
 }
 
 .promising-map-foot {

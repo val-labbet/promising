@@ -219,6 +219,15 @@
           - when: asked.filter.fokus == kommuner
         - sök: filter.sök
     - structure:
+      - href: valtillfällen-översikt
+      - title: Valtillfällen
+      - icon: 📅
+      - asked:
+        - valtillfälle
+      - structure:
+        - href: valtillfälle
+        - title: Valtillfälle
+    - structure:
       - href: filter
       - title: Filter
       - icon: 🎚️

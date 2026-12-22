@@ -1,0 +1,65 @@
+- find:
+  - in: provided.valtillfällen
+  - key: kod
+  - value: '{asked.valtillfälle}'
+  - as: valtillfälle
+  - h1:
+    - text: '{valtillfälle.namn || Okänt valtillfälle}'
+  - back:
+    - to: valtillfällen-översikt
+  - if:
+    - valtillfälle:
+      - dl:
+        - dt:
+          - text: Valdag
+        - dd:
+          - text: '{valtillfälle.valdag}'
+        - dt:
+          - text: Läge
+        - dd:
+          - text: '{valtillfälle.läge-text}'
+        - dt:
+          - text: Valtyper
+        - dd:
+          - text: '{valtillfälle.typer}'
+        - dt:
+          - text: Kod
+        - dd:
+          - text: '{valtillfälle.kod}'
+      - if:
+        - valtillfälle.valgeografi:
+          - per:
+            - valtillfälle.valtyper[t]:
+              - h2:
+                - text: '{t.namn} ({t.kod})'
+              - p:
+                - text: '{t.indelning-text}: {t.innehåll}.'
+              - div:
+                - class: valtillfälle-indelning
+                - per:
+                  - t.delar[d]:
+                    - details:
+                      - summary:
+                        - strong:
+                          - text: '{d.namn}'
+                        - span:
+                          - text: ' {d.innehåll}'
+                      - ul:
+                        - per:
+                          - d.delar[e]:
+                            - li:
+                              - text: '{e.namn}: {e.innehåll}'
+        - else:
+          - p:
+            - text: Valmyndigheten har inte publicerat valgeografi för valtillfället ännu, så indelningen finns inte här.
+      - if:
+        - valtillfälle.data:
+          - h2:
+            - text: Data
+          - p:
+            - text: Filerna som hör till valtillfället.
+          - ul:
+            - per:
+              - valtillfälle.data[f]:
+                - li:
+                  - text: '{f}'

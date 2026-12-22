@@ -10,6 +10,16 @@
     - class: lokal-form
     - to: site.röstningslokal
     - label:
+      - for: ID
+      - text: Id
+    - input:
+      - id: ID
+      - name: ID
+      - type: text
+      - readonly: null
+      - placeholder: Ges när lokalen sparas
+      - value: '{röstningslokal.ID}'
+    - label:
       - for: LOKAL
       - text: Lokal
     - input:

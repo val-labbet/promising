@@ -237,7 +237,7 @@ Every row has `name`, `count`, `items`, `groups` (the rows inside, the items in 
 ```yaml
 - find:
   - in: röstningslokaler.json
-  - key: LÄNSKOD, KOMMUNKOD, LOKAL
+  - key: ID                      # 1082-001; several fields are joined with /
   - value: '{asked.lokal}'
   - as: röstningslokal
   - h1:

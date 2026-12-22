@@ -111,7 +111,7 @@ A parameter can start from the filter when one arrives at the page: `- karta.lä
 | `time_min`, `time_max` | the ends of the timeline in the panel |
 | `panel` | the titles of the panel's sections, see [dimensions.md](dimensions.md) |
 
-A site adds its own, e.g. `config.val`, the elections.
+A site adds its own.
 
 ### provided
 
@@ -130,7 +130,10 @@ A site adds its own, e.g. `config.val`, the elections.
 | `shared` | the entries of the shared files: `provided.shared.<id>`, see [data.md](data.md) |
 | `backend` | `available`, `name` (of the key), `message`, `conflicts`, `log` |
 
-What `site.js` derives goes here too, e.g. `provided.datum-text`.
+What `site.js` derives goes here too, e.g. `provided.datum-text`. The elections come from `data/valtillfällen.json` (made by `../valgeografi`), loaded at the start; the first page waits for it:
+
+- `provided.valtillfällen`: every valtillfälle, oldest first, each with `läge` (`kommande`, `idag`, `genomfört`) and `läge-text` as of `provided.time`. The pages `valtillfällen-översikt` and `valtillfälle` show them.
+- `provided.fokus-val`: the nearest election within −14 to +365 days of a type the user may vote in, `{ datum, typer, kod }`, and `fokus-val-datum`, `dagar-till-val`, `val-dagar-text` from it; the axioms count from `fokus-val-datum`.
 
 ### ui
 

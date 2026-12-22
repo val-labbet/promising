@@ -13,9 +13,9 @@
 - source:
   - id: röstningslokaler
   - title: Röstningslokaler
-  - about: Lokaler för förtidsröstning, med öppettider dag för dag.
+  - about: Lokaler för förtidsröstning, med öppettider dag för dag. Id:t, kommunkod och löpnummer (1082-001), ges av ../valgeografi/röstningslokaler.py.
   - file: röstningslokaler.json
-  - key: LÄNSKOD, KOMMUNKOD, LOKAL, GATUADRESS
+  - key: ID
   - name: LOKAL
   - point: LATITUD, LONGITUD
   - areas:
@@ -39,6 +39,13 @@
   - id: folkbokföring
   - title: Folkbokföringen
   - service: true
+- source:
+  - id: valtillfällen
+  - title: Valtillfällen
+  - about: När valen är, vilka valtyper de har och hur varje valtyp är indelad. Görs av ../valgeografi, indelningen ur Valmyndighetens valgeografi.
+  - file: valtillfällen.json
+  - key: kod
+  - name: namn
 - source:
   - id: rike
   - title: Riket

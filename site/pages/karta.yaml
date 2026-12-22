@@ -6,7 +6,10 @@
   - fixed: rike
   - points: vallokaler, röstningslokaler, utlandsmyndigheter
   - switch: asked.lager
-  - at-first: län, kommuner, kommunvalkretsar, valdistrikt, vallokaler
+  - at-first: län, kommuner, kommunvalkretsar, valdistrikt, vallokaler, bakgrund
+  - switch-title: Lager
+  - tiles-id: bakgrund
+  - tiles-title: Bakgrundskarta
   - cluster: false
   - all: Hela landet
   - legend: true

@@ -14,7 +14,7 @@
   - in: vallokaler
   - fields:
     - LOKAL
-    - GATUADRESS
+    - ADRESS2
     - ORT
     - KOMMUN
   - placeholder: Sök på ort, adress eller lokal…

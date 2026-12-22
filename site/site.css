@@ -985,3 +985,52 @@ button:hover {
     min-height: 0;
   }
 }
+
+/* ── Valtillfällen ── */
+
+.valtillfällen {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0 1.5rem;
+}
+
+.valtillfällen th,
+.valtillfällen td {
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.valtillfällen th {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: #666;
+}
+
+.valtillfälle-genomfört {
+  color: #777;
+}
+
+.valtillfälle-kommande td:last-child,
+.valtillfälle-idag td:last-child {
+  font-weight: 600;
+}
+
+.valtillfälle-indelning details {
+  border-bottom: 1px solid var(--border);
+  padding: 0.35rem 0;
+}
+
+.valtillfälle-indelning summary {
+  cursor: pointer;
+}
+
+.valtillfälle-indelning summary span {
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.valtillfälle-indelning ul {
+  margin: 0.4rem 0 0.4rem 1.2rem;
+  font-size: 0.9rem;
+}
